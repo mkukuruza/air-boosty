@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_label">Air Boosty</string>
+    <style name="Screen" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101419</item>
+        <item name="android:colorAccent">#FF8958</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+</resources>
