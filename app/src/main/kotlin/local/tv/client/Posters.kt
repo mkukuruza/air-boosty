@@ -15,7 +15,9 @@ import javax.net.ssl.HttpsURLConnection
 
 internal class Posters {
     private val ui = Handler(Looper.getMainLooper())
-    private val queue = ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
+    private val queue = ThreadPoolExecutor(2, 2, 15, TimeUnit.SECONDS, LinkedBlockingQueue()).apply {
+        allowCoreThreadTimeOut(true)
+    }
     private val cache = object : LruCache<String, Bitmap>(
         minOf(8 * 1024 * 1024, (Runtime.getRuntime().maxMemory() / 24L).toInt())
     ) {
@@ -40,14 +42,32 @@ internal class Posters {
             private set
         private var current = ""
         private var request: Future<*>? = null
+        private fun key(url: String, large: Boolean) =
+            if (url.isEmpty()) "" else (if (large) "L:" else "S:") + url
+
+        // Called on the UI thread before scheduling a delayed download.
+        fun cached(url: String, large: Boolean): Boolean {
+            val key = key(url, large)
+            val value = cache.get(key) ?: return false
+            current = key
+            request?.cancel(true)
+            request = null
+            bitmap = value
+            return true
+        }
+
         fun bind(url: String, large: Boolean = false) {
-            val key = if (url.isEmpty()) "" else (if (large) "L:" else "S:") + url
-            if (key == current) return
+            val key = key(url, large)
+            if (key == current && (key.isEmpty() || bitmap != null || request?.isDone != true)) return
             current = key
             if (request?.cancel(true)==true) queue.purge()
             request=null
             bitmap = if (key.isEmpty()) null else cache.get(key)
-            if (bitmap != null || !url.startsWith("https://") || url.length > 16_384) return
+            if (bitmap != null) {
+                changed()
+                return
+            }
+            if (!url.startsWith("https://") || url.length > 16_384) return
             val epoch = generation
             request = queue.submit {
                 val result = try { fetch(URL(url), if (large) 896 else 224) }

@@ -44,6 +44,27 @@ internal fun streams(video: Video, limit: Int): List<Stream> {
     return allowed.sortedWith(compareBy<Stream> { it.format.ordinal }.thenByDescending { it.height })
 }
 
+internal fun qualityLabel(height: Int) = if (height == Int.MAX_VALUE) "Авто" else "${height}p"
+
+internal fun sourceLabel(index: Int) = when (index) {
+    0 -> "Основной источник"
+    1 -> "Запасной источник"
+    else -> "Запасной источник $index"
+}
+
+internal fun Stream.label() = when {
+    format != Format.FILE -> "Авто"
+    height > 0 -> qualityLabel(height)
+    else -> "Исходный файл"
+}
+
+// A post containing a stream must still reload that post. Never switch to the next broadcast.
+internal fun refreshedVideo(card: Card, previous: Video, detail: Detail): Video {
+    if (detail.access != Access.OPEN) throw NoAccess()
+    if (detail.id != card.id) throw Gone()
+    return detail.videos.firstOrNull { it.id == previous.id && it.live == previous.live } ?: throw Gone()
+}
+
 internal class RetryGate {
     private var attempted = false
     fun tryAutoRetry(): Boolean {
@@ -57,47 +78,65 @@ internal class RetryGate {
 
 // A failed request must not advance the acknowledgement. A newer write supersedes an older one.
 internal class SavePoint(initial: Long) {
-    var current = initial.coerceAtLeast(0)
+    @Volatile var current = initial.coerceAtLeast(0)
         private set
     private var acknowledged = current
     private var inFlight: Long? = null
     private var pendingExit = false
+    private var retryAfter = 0L
 
     @Synchronized fun needsSync() = inFlight != null || current / 1000 != acknowledged / 1000
 
-    @Synchronized fun update(position: Long, flush: Boolean): Long? {
+    @Synchronized fun update(position: Long, flush: Boolean, now: Long = System.nanoTime()): Long? {
         if (position < 0) return null
         current = position
         if (inFlight != null) {
             if (flush) pendingExit = true
             return null
         }
+        if (!flush && retryAfter != 0L && now - retryAfter < 0L) return null
         if (position / 1000 == acknowledged / 1000 || (!flush && abs(position-acknowledged) < 10_000L)) return null
         inFlight = position
         return position
     }
 
-    @Synchronized fun completed(position: Long, ok: Boolean): Long? {
+    @Synchronized fun completed(position: Long, ok: Boolean, now: Long = System.nanoTime()): Long? {
         if (position != inFlight) return null
         if (ok) acknowledged = position
+        retryAfter = if (ok) 0L else now + 10_000_000_000L
         inFlight = null
         val force = pendingExit
         pendingExit = false
         if (!force && (!ok || position == current)) return null
-        return update(current, force)
+        return update(current, force, now)
     }
 }
+
+// The writer is single-threaded, but the same recording can be reopened before its PUT returns.
+// Keep only pending uploads here. The next opening joins the existing save point.
+internal class ActiveSaves {
+    private val busy = HashMap<String, SavePoint>()
+    @Synchronized fun start(key: String, initial: Long, previous: SavePoint? = null) =
+        busy[key] ?: previous ?: SavePoint(initial)
+    @Synchronized fun record(key: String, point: SavePoint, position: Long, flush: Boolean): Long? {
+        val next = point.update(position, flush)
+        if (next != null) busy[key] = point
+        return next
+    }
+    @Synchronized fun finish(key: String, point: SavePoint, time: Long, ok: Boolean): Long? {
+        if (busy[key] !== point) return null
+        val next = point.completed(time, ok)
+        if (next == null) busy.remove(key)
+        return next
+    }
+    @Synchronized fun clear() = busy.clear()
+}
+
+internal class PlaybackMark(val epoch: Long, val key: String, val videoId: String, val point: SavePoint)
 
 internal fun privateKey(owner: String, video: String): String {
     val bytes = MessageDigest.getInstance("SHA-256").digest("$owner\u0000$video".toByteArray())
     return bytes.take(16).joinToString("") { "%02x".format(it) }
-}
-
-internal fun merge(old: List<Card>, page: List<Card>): List<Card> {
-    val byKey = LinkedHashMap<String, Card>(old.size + page.size)
-    for (card in old) byKey[card.key] = card
-    for (card in page) byKey[card.key] = card
-    return byKey.values.toList()
 }
 
 internal fun prefer(choices:List<Stream>, height:Int):Stream? {

@@ -238,6 +238,17 @@ pub(super) fn payload(kind: i32, body: Value) -> Option<Vec<u8>> {
             } else {
                 out.push(0)
             }
+            // Only a currently accessible broadcast can expose its public chat.
+            if kind == 4 {
+                let chat = allowed && flag(&body["hasChat"]);
+                out.push(u8::from(chat));
+                if chat {
+                    for field in ["wsChatChannel", "wsStreamChannel"] {
+                        let channel = string(&body[field]);
+                        text(&mut out, if channel.len() <= 512 { channel } else { "" });
+                    }
+                }
+            }
             let main = list(&body["data"]);
             let visible = if allowed && !main.is_empty() {
                 main

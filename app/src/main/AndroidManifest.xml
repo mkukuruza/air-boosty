@@ -12,6 +12,7 @@
         android:name=".Client"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@drawable/mark"
         android:banner="@drawable/television"
         android:theme="@style/Screen"

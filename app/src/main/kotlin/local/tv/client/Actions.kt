@@ -34,7 +34,7 @@ internal fun MainActivity.actionsMenu() {
 
 internal fun MainActivity.settingsPanel() {
     val p=Panel(this,"Настройки",user?.name.orEmpty())
-    p.choice("Плеер по умолчанию   ·   " + if(settings.external) "Внешний" else "Встроенный") {
+    p.choice("Плеер по умолчанию   ·   " + if(settings.external) "Внешний · эфиры без чата" else "Встроенный") {
         settings.external=!settings.external
         dismissPanel();settingsPanel()
     }
@@ -46,10 +46,12 @@ internal fun MainActivity.settingsPanel() {
         }}
         showPanel(scales)
     }
-    p.choice("Качество   ·   " + if (settings.quality==Int.MAX_VALUE)"Авто" else "До ${settings.quality}p") {
-        val q=Panel(this,"Предпочтительное качество")
+    val preferred = settings.quality
+    p.choice("Качество   ·   " + qualityLabel(preferred)) {
+        val q=Panel(this,"Качество по умолчанию")
         listOf(Int.MAX_VALUE,2160,1440,1080,720,480,360,240,144).forEach { value ->
-            q.choice(if (value==Int.MAX_VALUE) "Авто" else "До ${value}p") {
+            val mark = if (preferred == value) "✓  " else ""
+            q.choice(mark + qualityLabel(value)) {
                 settings.quality=value
                 dismissPanel();dismissPanel();settingsPanel()
             }
@@ -73,17 +75,16 @@ internal fun MainActivity.settingsPanel() {
     p.choice("Помощь и сведения") {
         val info=Panel(this,"Об этом клиенте",
             "Air Boosty · Android · ${packageManager.getPackageInfo(packageName,0).versionName}\n\n"+
-            "Идея приложения — BoostBuddy, автор Артём Слинкин.\n\n"+
+            "В эфире нажмите →, чтобы показать чат, а затем ещё раз →, чтобы перейти к сообщениям. Во внешнем плеере чат не отображается.\n\n"+
             "↑ на первой строке открывает панель. Кнопка воспроизведения открывает видео. "+
             "Во встроенном плеере OK ставит на паузу и продолжает просмотр. ↑ открывает настройки, ↓ показывает время и качество, ← и → перематывают запись. На телефоне двойное касание перематывает запись.")
-        info.choice("Обсуждение оригинального проекта") { link("Обсуждение BoostBuddy","https://4pda.to/forum/index.php?showtopic=1085976") }
-        info.choice("Поддержать автора оригинала") { link("Поддержка автора BoostBuddy","https://yoomoney.ru/fundraise/13LKN6UNV5C.240629") }
         info.choice("Состояние соединения") {
             val status=Panel(this,"Соединение",service.health().replace("TV_STATUS ","")
                 .replace("profile=","Профиль   ").replace(" subscriptions=","\nПодписки   ").replace(" feed=","\nЛента   "))
             status.choice("Назад",::dismissPanel)
             showPanel(status)
         }
+        info.label("Спасибо Артёму Слинкину за BoostBuddy.", 14f)
         info.choice("Назад",::dismissPanel)
         showPanel(info)
     }

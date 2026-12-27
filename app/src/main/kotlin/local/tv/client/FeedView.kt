@@ -20,7 +20,27 @@ private const val ROWS = 6
 
 internal class Shelf(val channel: Card? = null, val authors: Boolean = false, val liveOnly:Boolean = false) {
     var filter = Filter()
-    var items = emptyList<Card>()
+    // Build the index once per replacement. Appending a page touches only its new or changed rows.
+    private var cards = ArrayList<Card>()
+    private var positions = HashMap<String, Int>()
+    var items: List<Card>
+        get() = cards
+        set(value) {
+            cards = ArrayList(value.size)
+            positions = HashMap(value.size)
+            mergePage(value)
+        }
+
+    private fun mergePage(page: List<Card>) {
+        for (card in page) {
+            val index = positions[card.key]
+            if (index != null) cards[index] = card
+            else {
+                positions[card.key] = cards.size
+                cards.add(card)
+            }
+        }
+    }
     var revision = 0
     var pending: java.util.concurrent.Future<*>? = null
     var live: Card? = null
@@ -43,9 +63,9 @@ internal class Shelf(val channel: Card? = null, val authors: Boolean = false, va
         val id = current?.key
         val cursor = next
         if (!append) seen.clear() else seen.add(cursor)
-        items = merge(if (append) items else emptyList(), page.cards)
+        if (append) mergePage(page.cards) else items = page.cards
         next = page.next.takeUnless { it in seen }.orEmpty()
-        selected = items.indexOfFirst { it.key == id }.coerceAtLeast(0)
+        selected = positions[id] ?: 0
         moveToSelection()
         loaded = true
         message = ""
@@ -79,6 +99,14 @@ internal class FeedView(
     private val cover = posters.Slot { invalidate() }
     private val updateCover = Runnable { cover.bind(shelf.current?.poster.orEmpty(), true) }
     private var selectedCard: Card? = null
+    private var previewCaption = ""
+    private var firstLine = ""
+    private var secondLine = ""
+    private var previewMeta = ""
+    private var pageNumber = ""
+    private var lastPosition = -1
+    private var lastCount = -1
+    private var lastHasMore = false
     private var downY = 0f
     private var drag = false
     private val tabs = listOf("Лента","Подписки","Эфиры")
@@ -203,6 +231,46 @@ internal class FeedView(
         pool.forEach { it.bind(null) }
     }
 
+    // A late poster or focus change can redraw the preview without changing its text.
+    private fun formatPreview(item: Card) {
+        val unit = scale
+        val available = width - 2*leftEdge - rowWidth - 40*unit
+        val caption = when {
+            item.kind==Kind.CHANNEL -> "КАНАЛ"
+            item.access!=Access.OPEN -> "АНОНС"
+            item.kind==Kind.LIVE -> if (item.meta.scheduled) "СКОРО" else "ПРЯМОЙ ЭФИР"
+            item.kind==Kind.PHOTO -> "ФОТОГРАФИИ"
+            item.kind==Kind.AUDIO -> "АУДИО"
+            item.kind==Kind.VIDEO -> "ВИДЕО"
+            else -> "ПУБЛИКАЦИЯ"
+        }
+        val tag = when {
+            item.meta.pinned -> "ЗАКРЕПЛЕНО"
+            item.meta.tags.size >= 2 -> "#${item.meta.tags[0]}   #${item.meta.tags[1]}"
+            item.meta.tags.isNotEmpty() -> "#${item.meta.tags[0]}"
+            else -> ""
+        }
+        previewCaption = (if (tag.isEmpty()) caption else "$caption   ·   $tag")
+            .fit(textInk(14*unit,WARM,true), available)
+        val label = textInk(26*unit,bold=true)
+        val title = item.heading.replace('\n',' ').replace('\r',' ')
+        var n=label.breakText(title,true,available,null)
+        if (n<title.length && n>0) {
+            val space=title.lastIndexOf(' ',n)
+            if(space>n/2) n=space
+            if (n>0 && title[n-1].isHighSurrogate()) n--
+        }
+        firstLine = title.take(n)
+        secondLine = if (n == title.length) "" else title.substring(n).trim().fit(label,available)
+        val meta = when {
+            item.kind==Kind.CHANNEL -> item.blog
+            item.access!=Access.OPEN -> item.availability
+            item.kind==Kind.LIVE -> "Зрителей  ${item.meta.viewers}     ·     Нравится  ${item.meta.likes}"
+            else -> "${item.author}   ·   ♥ ${item.meta.likes}    ·   Комментарии  ${item.meta.comments}"
+        }
+        previewMeta = meta.fit(textInk(16*unit,SOFT),available)
+    }
+
     private fun repaint(resize: Boolean = false) {
         for (n in 0 until ROWS) {
             val i = n + shelf.first
@@ -211,11 +279,21 @@ internal class FeedView(
             cell.translationY = (n*rowHeight).toFloat()
         }
         val item = shelf.current
-        if (selectedCard !== item) {
+        val changed = selectedCard !== item
+        if ((changed || resize) && item != null) formatPreview(item)
+        if (changed) {
             selectedCard = item
             removeCallbacks(updateCover)
             cover.bind("")
-            if (item != null) postDelayed(updateCover,140)
+            if (item != null && item.poster.isNotBlank() && !cover.cached(item.poster, true))
+                postDelayed(updateCover,140)
+        }
+        val hasMore = shelf.next.isNotEmpty()
+        if (changed || lastPosition != shelf.selected || lastCount != shelf.items.size || lastHasMore != hasMore) {
+            lastPosition = shelf.selected
+            lastCount = shelf.items.size
+            lastHasMore = hasMore
+            pageNumber = "${lastPosition+1} / $lastCount" + if (hasMore) "+" else ""
             contentDescription = item?.let { "${it.heading}, ${it.author}, ${shelf.selected+1} из ${shelf.items.size}" }
                 ?: shelf.message
         }
@@ -282,37 +360,11 @@ internal class FeedView(
             val available=right-start
             art.set(start,top.toFloat(),right,top+minOf(available*9/16, height*.375f))
             c.poster(cover.bitmap ?: pool[shelf.selected%ROWS].image.bitmap,art,ink,item.key,12*unit)
-            val caption = when {
-                item.kind==Kind.CHANNEL -> "КАНАЛ"
-                item.access!=Access.OPEN -> "АНОНС"
-                item.kind==Kind.LIVE -> if (item.meta.scheduled) "СКОРО" else "ПРЯМОЙ ЭФИР"
-                item.kind==Kind.PHOTO -> "ФОТОГРАФИИ"
-                item.kind==Kind.AUDIO -> "АУДИО"
-                item.kind==Kind.VIDEO -> "ВИДЕО"
-                else -> "ПУБЛИКАЦИЯ"
-            }
-            val extra = if (item.meta.pinned) "ЗАКРЕПЛЕНО" else item.meta.tags.take(2).joinToString("   ") { "#$it" }
-            val cat = textInk(14*unit,WARM,true)
-            c.drawText(listOf(caption,extra).filter{it.isNotEmpty()}.joinToString("   ·   ").fit(cat,available),
-                start,art.bottom+35*unit,cat)
+            c.drawText(previewCaption,start,art.bottom+35*unit,textInk(14*unit,WARM,true))
             val label = textInk(26*unit,bold=true)
-            val title = item.heading.replace('\n',' ').replace('\r',' ')
-            var n=label.breakText(title,true,available,null)
-            if (n<title.length && n>0) {
-                val space=title.lastIndexOf(' ',n)
-                if(space>n/2) n=space
-                if (n>0 && title[n-1].isHighSurrogate()) n--
-            }
-            c.drawText(title.take(n),start,art.bottom+74*unit,label)
-            val rest=title.drop(n).trim()
-            if(rest.isNotEmpty()) c.drawText(rest.fit(label,available),start,art.bottom+106*unit,label)
-            val meta = when {
-                item.kind==Kind.CHANNEL -> item.blog
-                item.access!=Access.OPEN -> item.availability
-                item.kind==Kind.LIVE -> "Зрителей  ${item.meta.viewers}     ·     Нравится  ${item.meta.likes}"
-                else -> "${item.author}   ·   ♥ ${item.meta.likes}    ·   Комментарии  ${item.meta.comments}"
-            }
-            c.drawText(meta.fit(info,available),start,art.bottom+140*unit,info)
+            c.drawText(firstLine,start,art.bottom+74*unit,label)
+            if (secondLine.isNotEmpty()) c.drawText(secondLine,start,art.bottom+106*unit,label)
+            c.drawText(previewMeta,start,art.bottom+140*unit,info)
             val action = when {
                 item.kind==Kind.CHANNEL -> "Открыть канал"
                 item.access!=Access.OPEN -> "Открыть анонс"
@@ -332,7 +384,7 @@ internal class FeedView(
         val page = when {
             shelf.loading -> "Загрузка…"
             item == null -> ""
-            else -> "${shelf.selected+1} / ${shelf.items.size}" + if (shelf.next.isNotEmpty()) "+" else ""
+            else -> pageNumber
         }
         val hint=when {
             shelf.message.isNotBlank() && item!=null -> shelf.message

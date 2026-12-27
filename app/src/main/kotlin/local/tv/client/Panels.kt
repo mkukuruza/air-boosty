@@ -17,6 +17,12 @@ internal class Panel(context: Context, title: String, text: String="") : ScrollV
     private val stack = LinearLayout(context)
     private var first: View? = null
     var scheduledLive: Card? = null
+    private var positions: MutableList<() -> Unit>? = null
+    fun onPlaybackReturn(refresh: () -> Unit) {
+        val actions = positions ?: mutableListOf<() -> Unit>().also { positions = it }
+        actions.add(refresh)
+    }
+    fun refreshPositions() { positions?.forEach { it() } }
     var onClose: (() -> Unit)? = null
     private fun dp(n: Int) = context.dp(n)
     init {
@@ -72,12 +78,17 @@ internal class Panel(context: Context, title: String, text: String="") : ScrollV
         add(option)
         return option
     }
+    fun initialFocus(button: Button) { first = button }
+
     fun focusStart() {
         if (!isShown) return
         if (height>0 && (first?.top ?: 0)>height*.7f) {
             requestFocus()
             scrollTo(0,0)
-        } else first?.requestFocus() ?: requestFocus()
+        } else if (first?.requestFocus() != true) {
+            // The first remote action must remain deterministic after a touch interaction.
+            first?.requestFocusFromTouch() ?: requestFocus()
+        }
     }
     fun index() = stack.indexOfChild(findFocus())
     fun resume(index:Int, y:Int) {

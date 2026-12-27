@@ -18,7 +18,7 @@ internal data class Card(
     val poster: String, val created: Long, val access: Access, val kind: Kind,
     val duration: Long, val meta: Metadata = Metadata(),
 ) {
-    val key get() = "${if (kind == Kind.LIVE) "live" else "item"}:$id"
+    val key = "${if (kind == Kind.LIVE) "live" else "item"}:$id"
     val heading get() = title.ifBlank {
 
         when (kind) {
@@ -46,7 +46,11 @@ internal class Detail(val id: String, val title: String, val access: Access, val
     val videos get() = parts.filterIsInstance<Video>()
 }
 internal sealed interface Part
-internal class Video(val id: String, val title: String, val timeMs: Long, val live: Boolean, val sources: List<Source>): Part
+internal class Video(val id: String, val title: String, val timeMs: Long, val live: Boolean, val sources: List<Source>,
+                     val chat: ChatTarget? = null): Part {
+    // The original post may stay open for several playbacks. A fresh post gets a new Video.
+    var progress: PlaybackMark? = null
+}
 internal class Rich(val text: String, val spans: List<Span>, val end: Boolean, val url: String): Part
 internal data class Span(val style: Int, val from: Int, val length: Int)
 internal class Image(val url: String): Part
@@ -73,7 +77,7 @@ internal object Bridge {
     fun feed(bytes: ByteArray) = packet(0,bytes).page()
     fun posts(bytes: ByteArray) = packet(1,bytes).page()
     fun channels(bytes: ByteArray) = packet(2,bytes).page()
-    fun post(bytes: ByteArray, live: Boolean) = packet(if (live) 4 else 3,bytes).detail()
+    fun post(bytes: ByteArray, live: Boolean) = packet(if (live) 4 else 3,bytes).detail(live)
     fun live(bytes: ByteArray) = packet(5,bytes).page().cards.firstOrNull()
     fun profile(bytes: ByteArray) = packet(6,bytes).account()
     fun rotation(bytes: ByteArray) = packet(7,bytes).tokens()
@@ -114,20 +118,27 @@ internal class Packet(private val bytes: ByteArray) {
         Card(text(), text(), text(), text(), text(), b.long,
             Access.entries[b.get().toInt()], Kind.entries[b.get().toInt()], b.long,meta())
     }))
-    private fun part(): Part = when (val type=b.get().toInt()) {
+    private fun part(chat: ChatTarget?): Part = when (val type=b.get().toInt()) {
         0 -> Rich(text(),List(count(256)) { Span(b.int,b.int,b.int) },flag(),text())
         1 -> Image(text())
         2 -> Smile(text(),text())
-        3 -> Video(text(),text(),b.long*1000L,flag(),List(count(32)) {Source(text(),text())})
+        3 -> Video(text(),text(),b.long*1000L,flag(),List(count(32)) {Source(text(),text())},chat)
         4,5 -> FilePart(text(),text(),b.long,b.long,text(),type==4)
         6 -> ClipLink(text(),text())
         7 -> Unknown(text())
         else -> throw IOException("Unknown record")
     }
-    private fun parts() = List(count(4096)) { part() }
+    private fun parts(chat: ChatTarget? = null) = List(count(4096)) { part(chat) }
     private fun poll() = if (!flag()) null else Poll(text(),text(),flag(),flag(),b.long,
         List(count(128)) { Option(b.long,text(),b.long,b.long,flag()) })
-    fun detail() = done(Detail(text(),text(),Access.entries[b.get().toInt()],poll(),parts()))
+    fun detail(live: Boolean) : Detail {
+        val id = text()
+        val title = text()
+        val access = Access.entries[b.get().toInt()]
+        val poll = poll()
+        val chat = if (live && flag()) ChatTarget(id, text(), text()) else null
+        return done(Detail(id, title, access, poll, parts(chat)))
+    }
     fun account() = done(Profile(text(),text(),text()))
     fun tokens() = done(Rotation(text(),text(),b.long))
     fun challenge() = done(Challenge(text(),text(),b.long))

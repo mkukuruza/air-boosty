@@ -16,7 +16,7 @@
 
 ## Как проверить APK
 
-У версий 0.1-preview и 1.0.0 один идентификатор приложения `io.github.mkukuruza.airboosty` и один сертификат подписи. Чтобы проверить APK, запустите утилиту из Android SDK Build Tools, подставив имя скачанного файла.
+У версий 0.1-preview, 1.0.0 и 1.1.0 один идентификатор приложения `io.github.mkukuruza.airboosty` и один сертификат подписи. Чтобы проверить APK, запустите утилиту из Android SDK Build Tools, подставив имя скачанного файла.
 
 ```sh
 apksigner verify --print-certs air-boosty-arm64-v8a.apk

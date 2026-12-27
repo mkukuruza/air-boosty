@@ -15,8 +15,9 @@ android {
         applicationId = "io.github.mkukuruza.airboosty"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.0"
+        testInstrumentationRunner = "local.tv.client.ViewerChecks"
+        versionCode = 3
+        versionName = "1.1.0"
     }
     splits {
         abi {
@@ -60,5 +61,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.neovisionaries:nv-websocket-client:2.14")
     testImplementation("junit:junit:4.13.2")
 }

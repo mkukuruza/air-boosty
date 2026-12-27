@@ -4,7 +4,9 @@ import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Bitmap
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
@@ -37,9 +39,20 @@ internal fun webDeviceId(cookies: List<String>): String {
 }
 
 internal fun phoneNumber(raw:String):String? {
-    val digits=raw.filter { it in '0'..'9' }
-    if (digits.length !in 10..15) return null
-    return if(digits.length==10) "+7$digits" else "+$digits"
+    val text = raw.trim()
+    if (text.length !in 8..40) return null
+    val international = text.startsWith('+')
+    val number = text.removePrefix("+")
+    if (number.any { it !in '0'..'9' && it !in " ()-." && !it.isWhitespace() }) return null
+    val digits = number.filter { it in '0'..'9' }
+    if (digits.length !in 8..15 || digits.startsWith('0')) return null
+    return when {
+        !international && digits.length == 10 && digits.startsWith('9') -> "+7$digits"
+        digits.startsWith('7') || (!international && digits.startsWith('8')) ->
+            if (digits.length == 11 && digits[1] !in "012") "+7" + digits.drop(1) else null
+        international -> "+$digits"
+        else -> null
+    }
 }
 
 internal fun Context.toast(label: String) = Toast.makeText(this,label,Toast.LENGTH_SHORT).show()
@@ -61,7 +74,21 @@ internal fun MainActivity.inputDialog(
         .setNegativeButton("Отмена",null)
         .setPositiveButton(accept) {_,_->onAccept(input.text.toString().trim())}.create()
     dialog.setOnDismissListener { input.text.clear() }
+    if (type == InputType.TYPE_CLASS_PHONE) {
+        dialog.setMessage("Для России начни с +7, 7 или 8. Можно ввести 10 цифр с 9. Для других стран укажи + и код страны.")
+    }
     dialog.show()
+    if (type == InputType.TYPE_CLASS_PHONE) {
+        val submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        submit.isEnabled = phoneNumber(initial) != null
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable) {
+                submit.isEnabled = phoneNumber(s.toString()) != null
+            }
+        })
+    }
     input.requestFocus()
 }
 
@@ -71,7 +98,7 @@ internal class SignIn(private val host:MainActivity) {
     private var challenge: Challenge? = null
     private var phone = ""
     private var web: WebView? = null
-    private var browser: AlertDialog?=null
+    private var browser: android.app.Dialog?=null
     private var serial=0
 
     fun stop() {
@@ -84,7 +111,7 @@ internal class SignIn(private val host:MainActivity) {
 
     fun phone() {
         if (busy) return
-        host.inputDialog("Войти по номеру телефона","+7 …",phone,InputType.TYPE_CLASS_PHONE,"Запросить код") { raw ->
+        host.inputDialog("Войти по номеру телефона","+7 9XX XXX-XX-XX",phone,InputType.TYPE_CLASS_PHONE,"Запросить код") { raw ->
             val value=phoneNumber(raw)
             if (value==null) host.toast("Проверь номер, включая код страны")
             else {
@@ -219,7 +246,8 @@ internal class SignIn(private val host:MainActivity) {
             addView(bar)
             addView(page,LinearLayout.LayoutParams(-1,0,1f))
         }
-        browser=AlertDialog.Builder(host).setView(content).create().also { d ->
+        browser=android.app.Dialog(host, R.style.Screen).also { d ->
+            d.setContentView(content)
             d.setOnDismissListener {
                 web=null;browser=null;previous=null
                 page.stopLoading()
@@ -228,7 +256,7 @@ internal class SignIn(private val host:MainActivity) {
             }
             d.show()
             d.window?.setLayout(-1,-1)
-            page.loadUrl(origin)
+            page.loadUrl(origin + "?locale=ru_RU")
         }
     }
 }

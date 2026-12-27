@@ -224,12 +224,6 @@ private fun MainActivity.viewPhoto(urls:List<String>, start:Int) {
     renderPhoto()
 }
 
-internal fun Stream.label():String = when(format) {
-    Format.DASH -> "DASH · авто"
-    Format.HLS -> "HLS · авто"
-    Format.FILE -> if(height>0) "${height}p" else "Исходный файл"
-}
-
 internal fun downloadable(video:Video):List<Stream> =
     if (video.live) emptyList() else streams(video,Int.MAX_VALUE).filter {
         it.format==Format.FILE && it.source.url.startsWith("https://")
@@ -243,15 +237,22 @@ internal fun MainActivity.videoDownload(video:Video,stream:Stream) {
 
 private fun MainActivity.videoOptions(page:Panel,card:Card,video:Video,number:Int) {
     val title=video.title.ifBlank{ if(video.live) "Смотреть эфир" else "Видео $number" }
-    val time=service.resume(video)
-    val resume=if(time>=1000 && !video.live) "   ·   с ${clock(time/1000)}" else ""
     val canChoose=video.id.isNotBlank()
     val externalFirst=canChoose && settings.external
-    val primary=if (externalFirst) "Внешний плеер" else "Встроенный плеер"
-    page.choice("▶   $primary   ·   $title$resume") {play(card,video)}
+    fun embedded() = play(card, video, forceInternal = true, showChat = video.chat != null)
+    val primary = videoPlayerLabel(externalFirst, video)
+    fun label(): String {
+        val time = service.resume(video)
+        val resume = if (time >= 1000 && !video.live) "   ·   с ${clock(time/1000)}" else ""
+        return "▶   $primary   ·   $title$resume"
+    }
+    val option = page.choice(label()) {
+        if (externalFirst) externalPlayer(card,video) else embedded()
+    }
+    if (!video.live && canChoose) page.onPlaybackReturn { option.text = label() }
     if (!canChoose) return
-    if (externalFirst) page.choice("▶   Встроенный плеер") {play(card,video,true)}
-    else page.choice("▶   Внешний плеер") {externalPlayer(card,video)}
+    if (externalFirst) page.choice("▶   ${videoPlayerLabel(false, video)}") { embedded() }
+    else page.choice("▶   ${videoPlayerLabel(true, video)}") {externalPlayer(card,video)}
     val files=downloadable(video)
     if (files.isNotEmpty()) page.choice("Скачать запись") {
         val p=Panel(this,"Выбери файл",title)
@@ -262,12 +263,16 @@ private fun MainActivity.videoOptions(page:Panel,card:Card,video:Video,number:In
 }
 
 internal fun MainActivity.externalPlayer(card:Card,video:Video) {
-    val variants=streams(video,Int.MAX_VALUE)
+    val variants = streams(video, Int.MAX_VALUE)
     if(variants.isEmpty()){toast("Нет доступной ссылки");return}
     val title=video.title.ifBlank{card.heading}
-    val p=Panel(this,"Открыть в другом плеере",title)
-    variants.forEach { item ->
-        p.choice(item.label()) {
+    val p = Panel(this, videoPlayerLabel(true, video), title)
+    val files = variants.filter { it.format == Format.FILE }.distinctBy { it.height }
+    val automatic = variants.filter { it.format != Format.FILE }
+    val quality = settings.quality
+    val preferred = if (quality == Int.MAX_VALUE) null else files.firstOrNull { it.height in 1..quality }
+    fun option(item: Stream, label: String = item.label()) {
+        val button = p.choice(label) {
             try {
                 AudioService.current?.pause()
                 val intent=Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.source.url),"video/*")
@@ -281,6 +286,18 @@ internal fun MainActivity.externalPlayer(card:Card,video:Video) {
                 startActivity(Intent.createChooser(intent,title))
                 dismissPanel()
             } catch (_:Exception){toast("Внешний плеер недоступен")}
+        }
+        if (item === preferred) p.initialFocus(button)
+    }
+    automatic.firstOrNull()?.let { option(it) }
+    files.forEach { option(it) }
+    automatic.drop(1).forEachIndexed { index, stream ->
+        option(stream, sourceLabel(index + 1))
+    }
+    if (video.live && video.chat != null) {
+        p.choice("Открыть во встроенном плеере с чатом") {
+            dismissPanel()
+            play(card, video, forceInternal = true, showChat = true)
         }
     }
     p.choice("Назад",::dismissPanel)

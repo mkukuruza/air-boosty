@@ -10,9 +10,13 @@ Choose the APK for your Android system (7.0 or newer). Install updates over your
 
 | Download signed APK | Intended devices |
 | --- | --- |
-| [**arm64-v8a** · 1.13 MiB](https://github.com/mkukuruza/air-boosty/releases/latest/download/air-boosty-arm64-v8a.apk) | 64-bit ARM TVs and phones |
-| [**armeabi-v7a** · 1.01 MiB](https://github.com/mkukuruza/air-boosty/releases/latest/download/air-boosty-armeabi-v7a.apk) | 32-bit ARM systems |
-| [**x86_64** · 1.18 MiB](https://github.com/mkukuruza/air-boosty/releases/latest/download/air-boosty-x86_64.apk) | Android systems and emulators on 64-bit x86 |
+| [**arm64-v8a** · 1.18 MiB](https://github.com/mkukuruza/air-boosty/releases/latest/download/air-boosty-arm64-v8a.apk) | 64-bit ARM TVs and phones |
+| [**armeabi-v7a** · 1.06 MiB](https://github.com/mkukuruza/air-boosty/releases/latest/download/air-boosty-armeabi-v7a.apk) | 32-bit ARM systems |
+| [**x86_64** · 1.23 MiB](https://github.com/mkukuruza/air-boosty/releases/latest/download/air-boosty-x86_64.apk) | Android systems and emulators on 64-bit x86 |
+
+## Sign in
+
+Choose «По номеру телефона» and enter the phone number linked to your Boosty account, including + and your country code. To transfer a session by QR code, you need a second Android device already signed into Air Boosty on the same local network.
 
 ## Remote controls
 
@@ -28,6 +32,10 @@ Choose the APK for your Android system (7.0 or newer). Install updates over your
 | Open playback settings | ↑ or Menu |
 | Show playback time | ↓ |
 | Return to the previous selection | Back |
+
+The quality menu offers Auto and the available resolutions. The check mark shows the current selection.
+
+Live chat is experimental and available only in the built-in player when the stream has a chat. Press → to open chat and → again to move focus to messages. Press ← to return to the video or Back to close chat.
 
 ## Build
 

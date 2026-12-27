@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7.0 predates the system inclusion of ISRG Root X1.
+     Source: https://letsencrypt.org/certs/isrgrootx1.pem
+     DER SHA-256: 96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">boosty.to</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+        </trust-anchors>
+    </domain-config>
+    <!-- Older Android images lack the media CDN roots from AOSP Android 14.
+         https://android.googlesource.com/platform/system/ca-certificates/+/refs/tags/android-14.0.0_r1/files/4c3982f2.0
+         https://android.googlesource.com/platform/system/ca-certificates/+/refs/tags/android-14.0.0_r1/files/b92fd57f.0 -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">okcdn.ru</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/harica_ecc_2021" />
+            <certificates src="@raw/harica_rsa_2021" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

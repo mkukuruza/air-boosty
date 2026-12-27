@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private val timeline = Shelf()
     private val channels = Shelf(authors = true)
     private val broadcasts = Shelf(liveOnly=true)
+    private var incompleteBroadcasts = false
     private var checkedChannels=0
     private var liveFailures=0
     private val liveKey = Runnable {
@@ -58,6 +59,8 @@ class MainActivity : Activity() {
     private lateinit var frame: FrameLayout
     private lateinit var list: FeedView
     private var selection: Future<*>? = null
+    private var openingKey: String? = null
+    private var playRequested = false
     private var ticket = 0L
     private var session = 0L
     private var initialized = false
@@ -202,6 +205,7 @@ class MainActivity : Activity() {
         session++
         initialized=false
         user=null
+        incompleteBroadcasts = false
         pendingDownload=null
         closePlayer()
         cancelOpen()
@@ -278,6 +282,7 @@ class MainActivity : Activity() {
         if (broadcasts.loading || shelf!==broadcasts || !initialized) return
         main.removeCallbacks(liveKey)
         val revision=++broadcasts.revision
+        incompleteBroadcasts = false
         broadcasts.loading=true
         broadcasts.message="Проверяем каналы…"
         list.show(broadcasts)
@@ -288,17 +293,26 @@ class MainActivity : Activity() {
             if (blogs==null) {
                 broadcasts.loading=false
                 broadcasts.message="Не удалось получить список подписок"
-                if (shelf===broadcasts) list.show(broadcasts)
+                if (shelf===broadcasts) {
+                    list.show(broadcasts)
+                    scheduleLive()
+                }
                 return@request
             }
             val waiting=java.util.ArrayDeque(blogs)
             val found=mutableListOf<Card>()
+            val term=broadcasts.filter.search
             checkedChannels=0
             liveFailures=0
             var running=0
             fun pump() {
                 if (revision!=broadcasts.revision) return
-                if(shelf!==broadcasts || !active) {broadcasts.loading=false;return}
+                if (shelf !== broadcasts || !active || panel != null || media != null) {
+                    broadcasts.revision++
+                    incompleteBroadcasts = true
+                    broadcasts.loading=false
+                    return
+                }
                 while(running<2 && waiting.isNotEmpty()) {
                     val channel=waiting.removeFirst()
                     running++
@@ -307,14 +321,23 @@ class MainActivity : Activity() {
                         running--
                         checkedChannels++
                         if (reply.isFailure && reply.exceptionOrNull() !is Gone) liveFailures++
-                        reply.getOrNull()?.let { found.add(it.copy(author=channel.heading)) }
+                        reply.getOrNull()?.let {
+                            val card = it.copy(author=channel.heading)
+                            if (card.heading.contains(term,true) || card.author.contains(term,true)) {
+                                found.add(card)
+                                // Make the first match selectable while slower channels are still pending.
+                                if (found.size == 1 && broadcasts.items.isEmpty() &&
+                                    shelf === broadcasts && active && panel == null && media == null) {
+                                    broadcasts.accept(Page("",listOf(card)),false)
+                                    list.show(broadcasts)
+                                }
+                            }
+                        }
                         pump()
                     }
                 }
                 if (running==0) {
-                    val term=broadcasts.filter.search
-                    val visible=found.filter {it.heading.contains(term,true)||it.author.contains(term,true)}
-                        .sortedWith(compareBy<Card>{it.meta.scheduled}.thenByDescending {it.created})
+                    val visible=found.sortedWith(compareBy<Card>{it.meta.scheduled}.thenByDescending {it.created})
                     broadcasts.loading=false
                     broadcasts.accept(Page("",visible),false)
                     broadcasts.message=when {
@@ -391,9 +414,9 @@ class MainActivity : Activity() {
                 target.message=message(it)
             })
             if(shelf===target) list.show(target)
-            if (target===timeline && !channels.loaded && !channels.loading) {
+            if (result.isSuccess && target===timeline && !append && !channels.loaded && !channels.loading) {
                 list.postOnAnimation {
-                    if (!isDestroyed && initialized && !channels.loaded) load(channels,false)
+                    if (active && initialized && shelf === timeline && media == null && !channels.loaded) load(channels,false)
                 }
             }
         }
@@ -403,7 +426,7 @@ class MainActivity : Activity() {
         main.removeCallbacks(refreshScheduled)
         main.removeCallbacks(liveKey)
         if (active && initialized && shelf===broadcasts && panel==null && media==null)
-            main.postDelayed(liveKey,60_000)
+            main.postDelayed(liveKey, if (incompleteBroadcasts) 0 else 60_000)
         if (active && shelf.live?.meta?.scheduled==true && panel==null && media==null)
             main.postDelayed(refreshScheduled,30_000)
     }
@@ -533,6 +556,7 @@ class MainActivity : Activity() {
         ticket++
         if(selection!=null) shelf.message=""
         selection?.cancel(true)
+        openingKey = null
         selection=null
     }
 
@@ -551,49 +575,61 @@ class MainActivity : Activity() {
 
     private fun open(card:Card?, direct:Boolean=false) {
         if (card == null) {refresh();return}
-        if (selection!=null) return
+        if (selection != null) {
+            if (openingKey == card.key) {
+                playRequested = direct
+                return
+            }
+            cancelOpen()
+        }
         if (card.kind == Kind.CHANNEL) {channel(card);return}
         if (card.blog.isBlank()) {showProblem("У публикации нет адреса канала.") {refresh()};return}
+        openingKey = card.key
+        playRequested = direct
         val current = ++ticket
         shelf.message = "Открываем публикацию…"
         list.show(shelf)
         if (card.kind == Kind.LIVE) {
-            selection = request({ service.liveState(card.blog) ?: throw Gone() }) { result ->
+            selection = request({ service.liveState(card.blog) ?: throw Gone() }, false) { result ->
                 if (current != ticket) return@request
+                val requested = playRequested
                 selection=null
                 shelf.message=""
                 list.show(shelf)
                 if (!active || panel!=null || shelf.current?.key!=card.key) return@request
+                if (result.exceptionOrNull() is LoginRequired) { loginNeeded(); return@request }
                 result.fold({ (latestRaw, detail) ->
                     val latest = latestRaw.copy(author = card.author.ifBlank { latestRaw.author })
                     syncLiveCard(card.blog, latest)
                     if (detail.access!=Access.OPEN && card.access==Access.OPEN) removePoster(card)
                     val first=detail.videos.firstOrNull()
-                    if (first!=null && direct) play(latest,first)
+                    if (first!=null && requested) play(latest,first)
                     else showDetail(latest,detail)
                 }, { e ->
                     if (e is Gone) syncLiveCard(card.blog, null)
                     if (e is NoAccess || e is Gone) removePoster(card)
-                    showProblem(message(e)) {open(card,direct)}
+                    showProblem(message(e)) {open(card,requested)}
                 })
             }
             return
         }
-        selection = request({ service.detail(card) }) { result ->
+        selection = request({ service.detail(card) }, false) { result ->
             if (current != ticket) return@request
+            val requested = playRequested
             selection=null
             shelf.message=""
             list.show(shelf)
             if (!active || panel!=null || shelf.current?.key!=card.key) return@request
+            if (result.exceptionOrNull() is LoginRequired) { loginNeeded(); return@request }
             result.fold({ detail ->
                 if(detail.access!=Access.OPEN && card.access==Access.OPEN) removePoster(card)
                 val effective=card.copy(access=detail.access)
                 val first=detail.videos.firstOrNull()
-                if (first!=null && direct) play(effective,first)
+                if (first!=null && requested) play(effective,first)
                 else showDetail(effective,detail)
             }, { e ->
                 if (e is NoAccess || e is Gone) removePoster(card)
-                showProblem(message(e)) {open(card,direct)}
+                showProblem(message(e)) {open(card,requested)}
             })
         }
     }
@@ -661,7 +697,8 @@ class MainActivity : Activity() {
         showPanel(p)
     }
 
-    internal fun play(card:Card,video:Video,forceInternal:Boolean=false) {
+    internal fun play(card:Card, video:Video, forceInternal:Boolean=false, showChat:Boolean=false,
+                      chatApi: ChatApi? = null) {
         if(media!=null || !active) return
         if (settings.external && !forceInternal && video.id.isNotBlank()) {
             externalPlayer(card,video)
@@ -672,19 +709,13 @@ class MainActivity : Activity() {
             this, card, video, service, ::closePlayer,
             refresh = { callback ->
                 request({
-                    if (video.live) {
-                        val state = service.liveState(card.blog) ?: throw Gone()
-                        if (state.second.access != Access.OPEN) throw NoAccess()
-                        state.second.videos.firstOrNull { it.live }
-                            ?: state.second.videos.firstOrNull()
-                            ?: throw Gone()
-                    } else {
-                        val detail=service.detail(card)
-                        if (detail.access!=Access.OPEN) throw NoAccess()
-                        detail.videos.firstOrNull {it.id==video.id && !it.live} ?: throw Gone()
-                    }
+                    val detail = if (card.kind == Kind.LIVE)
+                        service.liveState(card.blog)?.second ?: throw Gone()
+                    else service.detail(card)
+                    refreshedVideo(card,video,detail)
                 }) { callback(it.getOrNull()) }
             },
+            chatApi = chatApi,
             external = if (video.id.isNotBlank()) { current -> closePlayer(); externalPlayer(card, current) } else null
         )
         playerOrigin=panel?.let { Layer(it,it.index(),it.scrollY) }
@@ -694,7 +725,7 @@ class MainActivity : Activity() {
         list.visibility=View.INVISIBLE
         frame.addView(player,FrameLayout.LayoutParams(-1,-1))
         player.restoreFocus()
-        player.begin()
+        player.begin(showChat)
     }
     private fun closePlayer() {
         val player = media ?: return
@@ -709,6 +740,7 @@ class MainActivity : Activity() {
             list.requestFocus()
         } else {
             page.visibility=View.VISIBLE
+            page.refreshPositions()
             if (origin!=null && origin.panel===page) page.resume(origin.index,origin.y)
             else page.focusStart()
         }

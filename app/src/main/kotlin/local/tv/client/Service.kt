@@ -1,6 +1,7 @@
 package local.tv.client
 
 import android.content.Context
+import android.os.SystemClock
 import android.content.SharedPreferences
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -18,12 +19,31 @@ internal class NoAccess : IOException()
 internal class Gone : IOException()
 private class HttpError(val status: Int) : IOException()
 
-internal fun InputStream.limited(max: Int, size: Int = -1): ByteArray {
+// Only an explicit server refusal warrants another sign-in. A temporary outage is retryable.
+internal class RefreshCooldown {
+    private var until = 0L
+    private var refused = false
+    fun fail(now: Long, permanent: Boolean) {
+        until = now + 30_000L
+        refused = permanent
+    }
+    fun reset() { until = 0L }
+    fun waiting(now: Long, rejected: Boolean): Boolean {
+        if (now >= until) return false
+        if (rejected) {
+            if (refused) throw LoginRequired()
+            throw IOException("Session refresh temporarily unavailable")
+        }
+        return true
+    }
+}
+
+internal fun InputStream.limited(max: Int, size: Int = -1, interruptible: Boolean = true): ByteArray {
     if (size > max) throw IOException("Response too large")
     val out = ByteArrayOutputStream(if (size in 1..max) size else 8192)
     val block = ByteArray(16384)
     while (true) {
-        if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
+        if (interruptible && Thread.currentThread().isInterrupted) throw InterruptedIOException()
         val count = read(block)
         if (count < 0) return out.toByteArray()
         if (out.size() + count > max) throw IOException("Response too large")
@@ -54,10 +74,11 @@ internal class Service(context: Context) {
     private val refreshLock = Any()
     @Volatile private var identity = 0L
     private val writes = Executors.newSingleThreadExecutor()
+    private val progress = ActiveSaves()
     @Volatile private var profileCode = 0
     @Volatile private var feedCode = 0
     @Volatile private var channelsCode = 0
-    @Volatile private var lastRefreshFailed = 0L
+    private val cooldown = RefreshCooldown()
     @Volatile private var account: String? = null
 
     fun health() = "TV_STATUS profile=$profileCode subscriptions=$channelsCode feed=$feedCode"
@@ -68,7 +89,7 @@ internal class Service(context: Context) {
 
     private fun request(
         path: String, token: String?, method: String, payload: String? = null,
-        device: String? = null
+        device: String? = null, json: Boolean = false
     ): ByteArray {
         val c = URL("https://api.boosty.to/$path").openConnection() as HttpURLConnection
         return try {
@@ -92,7 +113,7 @@ internal class Service(context: Context) {
             if (payload != null) {
                 val body = payload.toByteArray()
                 c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                c.setRequestProperty("Content-Type", if (json) "application/json" else "application/x-www-form-urlencoded")
                 c.setFixedLengthStreamingMode(body.size)
                 c.outputStream.use { it.write(body) }
             }
@@ -104,8 +125,18 @@ internal class Service(context: Context) {
             }
             when (status) {
                 204 -> byteArrayOf()
-                in 200..299 -> c.inputStream.use { it.limited(2_000_000, c.contentLength) }
-                else -> throw HttpError(status)
+                in 200..299 -> c.inputStream.use {
+                    // If a UI request is cancelled, still finish saving an already rotated session.
+                    it.limited(2_000_000, c.contentLength, interruptible = path != "oauth/token/")
+                }
+                else -> {
+                    if (method == "POST" && path.endsWith("/video_stream/chat") &&
+                        status in setOf(400, 409, 422, 429)) {
+                        val response = runCatching { c.errorStream?.use { it.limited(4096, c.contentLength) } }.getOrNull()
+                        throw ChatRejected(ChatProtocol.rejection(status, response))
+                    }
+                    throw HttpError(status)
+                }
             }
         } finally { c.disconnect() }
     }
@@ -121,10 +152,11 @@ internal class Service(context: Context) {
         val expiry = prefs.getLong("token_expires_at", 0)
         if (rejected == null && (expiry <= 0 || expiry - now > 300)) return current
         val refresh = prefs.getString("refresh_token", null)
-        if (refresh.isNullOrBlank() || lastRefreshFailed in (now - 30)..now) {
+        if (refresh.isNullOrBlank()) {
             if (rejected != null) throw LoginRequired()
             return current
         }
+        if (cooldown.waiting(SystemClock.elapsedRealtime(), rejected != null)) return current
         val device = prefs.getString("device_id", null)?.takeIf { it.isNotBlank() }
             ?: UUID.randomUUID().toString().also { prefs.edit().putString("device_id", it).apply() }
         val body = "grant_type=refresh_token&device_os=web&device_id=${escape(device)}&refresh_token=${escape(refresh)}"
@@ -134,9 +166,10 @@ internal class Service(context: Context) {
             }
         } catch (e: IOException) {
             if (Thread.currentThread().isInterrupted) throw e
-            lastRefreshFailed = now
+            val refused = e is HttpError && e.status in setOf(400,401,403)
+            cooldown.fail(SystemClock.elapsedRealtime(),refused)
             if (rejected == null) return current
-            if (e is HttpError && e.status in setOf(400,401,403)) throw LoginRequired()
+            if (refused) throw LoginRequired()
             throw e
         }
         val edit = prefs.edit().putString("access_token", result.access)
@@ -144,27 +177,32 @@ internal class Service(context: Context) {
         if (result.expiry > 0) edit.putLong("token_expires_at", now + result.expiry)
         else edit.remove("token_expires_at")
         if (!edit.commit()) throw IOException("Session persistence failed")
-        lastRefreshFailed = 0L
+        cooldown.reset()
         result.access
     }
 
-    internal fun call(path: String, method: String = "GET", payload: String? = null): ByteArray {
-        val epoch = identity
+    fun sessionEpoch() = identity
+
+    internal fun call(path: String, method: String = "GET", payload: String? = null,
+                      expected: Long = identity, json: Boolean = false): ByteArray {
+        val epoch = expected
+        if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
         val initial = token(expected = epoch)
+        if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
         fun transport(): ByteArray {
-            try { return request(path, initial, method, payload) }
+            try { return request(path, initial, method, payload, json = json) }
             catch (error: IOException) {
                 if (method != "GET" || (error !is SocketTimeoutException && error !is ConnectException)) throw error
             }
             // Only idempotent reads may repeat after a connection failure.
             Thread.sleep(350)
-            return request(path, token(expected = epoch), method, payload)
+            return request(path, token(expected = epoch), method, payload, json = json)
         }
         try {
             return try { transport() }
             catch (e: HttpError) {
                 if (e.status != 401) throw e
-                request(path, token(initial, epoch), method, payload)
+                request(path, token(initial, epoch), method, payload, json = json)
             }
         } catch (e: HttpError) {
             when (e.status) {
@@ -211,8 +249,9 @@ internal class Service(context: Context) {
             else update.remove("token_expires_at")
             if (!update.commit()) throw IOException("Session persistence failed")
             identity++
+            progress.clear()
             account=who.id
-            lastRefreshFailed=0
+            cooldown.reset()
             channelsCode=0
             feedCode=0
         }
@@ -226,11 +265,12 @@ internal class Service(context: Context) {
 
     fun signOut() = synchronized(refreshLock) {
         identity++
+        progress.clear()
         account=null
         profileCode=0
         feedCode=0
         channelsCode=0
-        lastRefreshFailed=0
+        cooldown.reset()
         val changes=prefs.edit().remove("access_token").remove("refresh_token")
             .remove("device_id").remove("token_expires_at")
         prefs.all.keys.filter { it.startsWith("resume.") }.forEach { changes.remove(it) }
@@ -239,9 +279,13 @@ internal class Service(context: Context) {
 
     val library = Library(this)
     fun profile(): Profile {
-        val user=Bridge.profile(call("v1/user/current"))
+        val epoch = identity
+        val user=Bridge.profile(call("v1/user/current",expected=epoch))
         if (user.id.isBlank()) throw LoginRequired()
-        account = user.id
+        synchronized(refreshLock) {
+            if (epoch != identity) throw InterruptedIOException()
+            account = user.id
+        }
         return user
     }
 
@@ -282,48 +326,65 @@ internal class Service(context: Context) {
 
     fun heartbeat(blog: String, stop: Boolean) {
         if (blog.isBlank()) return
-        val owner=account ?: return
+        val epoch = identity
+        if (account == null) return
         writes.execute {
-            if (owner!=account) return@execute
+            if (epoch != identity) return@execute
             try {
-                call("v1/blog/${segment(blog)}/video_stream/heartbeat/viewer" + if (stop) "?stop=true" else "", "PUT")
+                call("v1/blog/${segment(blog)}/video_stream/heartbeat/viewer" + if (stop) "?stop=true" else "", "PUT", expected = epoch)
             } catch (_: IOException) { /* Playback must survive transient connectivity loss. */ }
         }
     }
 
-    // The local checkpoint is immediately readable. Only unconfirmed offsets override a fresh server position.
+    // Bind network work to this account and compute its storage key once per playback.
+    fun track(video: Video): PlaybackMark? {
+        val epoch = identity
+        val owner = account ?: return null
+        if (video.live || video.id.isBlank()) return null
+        val previous = video.progress?.takeIf { it.epoch == epoch }
+        val key = previous?.key ?: ("resume." + privateKey(owner, video.id))
+        val point = progress.start(key,video.timeMs,previous?.point)
+        return PlaybackMark(epoch,key,video.id,point).also { video.progress = it }
+    }
+
     fun resume(video: Video): Long {
         if (video.live) return 0
         val owner = account ?: return video.timeMs
         if (video.id.isBlank()) return video.timeMs
-        return prefs.getLong("resume." + privateKey(owner, video.id), video.timeMs)
+        val previous = video.progress?.takeIf { it.epoch == identity }
+        val key = previous?.key ?: ("resume." + privateKey(owner, video.id))
+        return prefs.getLong(key,previous?.point?.current ?: video.timeMs)
     }
 
-    fun save(video: Video, point: SavePoint, position: Long, flush: Boolean) {
-        if (video.live || video.id.isBlank() || position < 0) return
-        val owner = account ?: return
-        val pending = point.update(position, flush)
-        if (pending == null && !flush) return
-        val key = "resume." + privateKey(owner, video.id)
-        synchronized(prefs) {
-            if (point.needsSync()) prefs.edit().putLong(key, position).apply()
-            else prefs.edit().remove(key).apply()
+    fun save(mark: PlaybackMark?, position: Long, flush: Boolean) {
+        if (mark == null || position < 0 || mark.epoch != identity) return
+        val pending = synchronized(progress) {
+            if (mark.epoch != identity) return
+            val time = progress.record(mark.key,mark.point,position,flush)
+            if (time == null && !flush) return
+            if (mark.point.needsSync()) prefs.edit().putLong(mark.key, position).apply()
+            else prefs.edit().remove(mark.key).apply()
+            time
         }
-        if (pending != null) transmit(point, video.id, owner, key, pending)
+        if (pending != null) transmit(mark,pending)
     }
 
-    private fun transmit(point: SavePoint, id: String, owner: String, key: String, time: Long) {
+    private fun transmit(mark: PlaybackMark, time: Long) {
         writes.execute {
-            if (owner != account) return@execute
+            if (mark.epoch != identity) return@execute
             val ok = try {
-                call("v1/viewstat/video/${segment(id)}/timecode/", "PUT", "time_code=${time / 1000L}")
+                call("v1/viewstat/video/${segment(mark.videoId)}/timecode/", "PUT",
+                    "time_code=${time / 1000L}", expected = mark.epoch)
                 true
             } catch (_: IOException) { false }
-            val next = point.completed(time, ok)
-            if (ok) synchronized(prefs) {
-                if (prefs.getLong(key, -1) == time) prefs.edit().remove(key).apply()
+            val next = synchronized(progress) {
+                if (mark.epoch != identity) return@execute
+                val pending = progress.finish(mark.key,mark.point,time,ok)
+                if (ok && !mark.point.needsSync() && prefs.getLong(mark.key,-1) == time)
+                    prefs.edit().remove(mark.key).apply()
+                pending
             }
-            if (next != null) transmit(point, id, owner, key, next)
+            if (next != null) transmit(mark,next)
         }
     }
 }

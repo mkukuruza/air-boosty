@@ -162,3 +162,19 @@ fn subscriptions_count_raw_rows_and_use_top_level_offset() {
         assert_eq!(decode(2, body.as_bytes()), Some(vec![0; 8]));
     }
 }
+
+#[test]
+fn only_active_permitted_streams_with_chat_have_public_channel_names() {
+    for (access, has_chat) in [(true, true), (false, true), (true, false)] {
+        let stream = json!({"id":"l","isOnline":true,"hasAccess":access,"hasChat":has_chat,
+            "wsChatChannel":"audience","wsStreamChannel":"liveInfo","wsChatChannelPrivate":"privateRoom"});
+        let raw = stream.to_string();
+        let out = decode(4, raw.as_bytes()).unwrap();
+        assert_eq!(out[11], u8::from(access && has_chat));
+        assert_eq!(out.windows(8).any(|s| s == b"audience"), access && has_chat);
+        assert_eq!(out.windows(8).any(|s| s == b"liveInfo"), access && has_chat);
+        assert!(!out.windows(11).any(|s| s == b"privateRoom"));
+        let post = decode(3, raw.as_bytes()).unwrap();
+        assert!(!post.windows(8).any(|s| s == b"audience"));
+    }
+}

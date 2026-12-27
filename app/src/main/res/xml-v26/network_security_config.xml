@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- Older Android images lack the media CDN roots from AOSP Android 14.
+         https://android.googlesource.com/platform/system/ca-certificates/+/refs/tags/android-14.0.0_r1/files/4c3982f2.0
+         https://android.googlesource.com/platform/system/ca-certificates/+/refs/tags/android-14.0.0_r1/files/b92fd57f.0 -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">okcdn.ru</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/harica_ecc_2021" />
+            <certificates src="@raw/harica_rsa_2021" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>
