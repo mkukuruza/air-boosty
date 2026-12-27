@@ -2,29 +2,278 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Air Boosty для Android и Android TV</title>
-  <meta name="description" content="Неофициальный клиент Boosty для Android и Android TV. Скачать APK и посмотреть инструкцию по установке.">
-  <link rel="icon" href="assets/mark.svg">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0d0e10">
+  <title>Air Boosty — видео и эфиры Boosty на Android TV</title>
+  <meta name="description" content="Лёгкий неофициальный клиент Boosty для Android TV и Android. Смотрите видео и эфиры из своих подписок, читайте чат и управляйте пультом. APK от 1,06 МиБ.">
   <link rel="canonical" href="https://mkukuruza.github.io/air-boosty/">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
 </head>
-<body>
-<main>
-  <header><img src="assets/mark.svg" width="46" height="46" alt=""><a href="https://github.com/mkukuruza/air-boosty">GitHub ↗</a></header>
-  <h1>Air Boosty</h1>
-  <p>Неофициальный клиент Boosty для Android и Android TV.</p>
-  <h2>Скачать APK <span>1.1.0</span></h2>
-  <p>Нужен Android 7 или новее. Выберите архитектуру системы.</p>
-  <nav aria-label="Скачать APK">
-    <a href="https://github.com/mkukuruza/air-boosty/releases/latest/download/air-boosty-arm64-v8a.apk">ARM, 64 бита <code>arm64-v8a</code> ↓</a>
-    <a href="https://github.com/mkukuruza/air-boosty/releases/latest/download/air-boosty-armeabi-v7a.apk">ARM, 32 бита <code>armeabi-v7a</code> ↓</a>
-    <a href="https://github.com/mkukuruza/air-boosty/releases/latest/download/air-boosty-x86_64.apk">x86, 64 бита <code>x86_64</code> ↓</a>
+<body id="top">
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="mark" viewBox="0 0 36 36"><path fill="#fff" stroke="none" d="M2 7h3v22H2z"/><path d="M9 3.7a1.3 1.3 0 0 1 2-.99l22.4 14a1.5 1.5 0 0 1 0 2.58L11 33.3a1.3 1.3 0 0 1-2-1.1Z" fill="#ff8652" stroke="none"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.9a1.4 1.4 0 0 1 2.1-1.2l12 7.1a1.4 1.4 0 0 1 0 2.4l-12 7.1A1.4 1.4 0 0 1 6 19Z"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M3 7h18M3 17h18"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2.14c-3.22.7-3.9-1.36-3.9-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.25 3.36.96.11-.75.41-1.25.74-1.54-2.56-.29-5.25-1.28-5.25-5.7a4.45 4.45 0 0 1 1.19-3.1c-.12-.29-.52-1.47.12-3.06 0 0 .97-.31 3.17 1.19a10.9 10.9 0 0 1 5.78 0c2.2-1.5 3.17-1.19 3.17-1.19.64 1.59.24 2.77.12 3.06a4.45 4.45 0 0 1 1.19 3.1c0 4.43-2.69 5.4-5.26 5.69.42.36.78 1.06.78 2.14v3.15c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .7Z"/></symbol>
+  <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M10 9l4 2-4 2z"/></symbol>
+  <symbol id="feed" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="6" rx="1"/><rect x="3" y="14" width="7" height="6" rx="1"/><path d="M14 5h7m-7 4h4m-4 6h7m-7 4h4"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.3"/><circle cx="14" cy="17" r="2.3"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2Z"/><path d="M8 9h8m-8 4h5"/></symbol>
+  <symbol id="feather" viewBox="0 0 24 24"><path d="m3 21 13-13m-4 10H6v-6l8-8a4.3 4.3 0 0 1 6 6l-8 8Zm-2-4h6"/></symbol>
+  <symbol id="memory" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="12" rx="2"/><path d="M6 9v4m4-4v4m4-4v4m4-4v4M5 17v3m3-3v3m3-3v3m4-3v3m3-3v3"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+<a href="#main" class="skip">Перейти к содержанию</a>
+<header class="wrap mast">
+  <a class="logo" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Air Boosty</a>
+  <nav id="nav" aria-label="Разделы страницы">
+    <a href="#features">Как работает</a><a href="#tests">Тесты</a><a href="#install">Установка</a><a href="#faq">Вопросы</a>
   </nav>
-  <p>Откройте APK через файловый менеджер. Если Air Boosty уже установлен, обновите его без удаления данных.</p>
-  <h2>Чат в эфире</h2>
-  <p>Во встроенном плеере нажмите →, чтобы открыть чат, и ещё раз →, чтобы перейти к сообщениям. «Назад» закроет панель. Чат пока экспериментальный. Во внешнем плеере он недоступен.</p>
-  <footer><a href="https://github.com/mkukuruza/air-boosty#управление">Управление</a><a href="https://github.com/mkukuruza/air-boosty/releases/latest">О релизе</a><a href="https://github.com/mkukuruza/air-boosty/issues">Сообщить об ошибке</a></footer>
+  <a class="repo" href="https://github.com/mkukuruza/air-boosty"><svg aria-hidden="true"><use href="#github"/></svg>GitHub<svg aria-hidden="true"><use href="#link"/></svg></a>
+  <button class="hamburger" aria-controls="nav" aria-expanded="false" aria-label="Меню"><svg aria-hidden="true"><use href="#menu"/></svg></button>
+</header>
+<main id="main">
+  <section class="hero wrap" aria-labelledby="heading">
+    <div class="intro">
+      <div class="platform"><svg aria-hidden="true"><use href="#screen"/></svg>Android TV <i></i> Android 7+</div>
+      <h1 id="heading"><span>Boosty на</span> <span>большом</span> <span><em>экране</em></span></h1>
+      <p>Неофициальный клиент для Android TV и Google TV. Смотрите видео и&nbsp;эфиры авторов, на которых подписаны в&nbsp;Boosty. Управляйте с&nbsp;пульта.</p>
+      <div class="cta">
+        <a class="primary" href="#install"><svg aria-hidden="true"><use href="#download"/></svg>Выбрать APK</a>
+        <a class="watch" data-play="Управление с пульта" href="assets/demo.mp4"><svg aria-hidden="true"><use href="#play"/></svg>Демо · 25 с</a>
+      </div>
+      <div class="meta"><a href="https://github.com/mkukuruza/air-boosty/releases/tag/v1.1.0">Версия 1.1.0</a><i></i>Приложение бесплатно</div>
+    </div>
+    <div class="stage">
+      <div class="halo"></div>
+      <div class="tv">
+        <a class="glass" data-play="Управление с пульта" href="assets/demo.mp4" aria-label="Смотреть ролик об управлении с пульта на тестовых данных">
+          <img src="assets/player.webp" width="1600" height="900" alt="Встроенный плеер Air Boosty. Кадр тестовой записи «По ту сторону перевала»" fetchpriority="high">
+          <span class="play-hover"><svg aria-hidden="true"><use href="#play"/></svg></span>
+        </a>
+        <span class="leg left"></span><span class="leg right"></span>
+      </div>
+      <span class="demo-note">Плеер Air Boosty · Тестовые данные</span>
+    </div>
+  </section>
+
+  <section class="wrap proof" id="tests" aria-label="Результаты тестов Air Boosty 1.1.0">
+    <div class="numbers">
+      <div><div class="num"><svg aria-hidden="true"><use href="#feather"/></svg>1,06 <small>МиБ</small></div><p>Размер APK для ARM 32</p></div>
+      <div><div class="num"><svg aria-hidden="true"><use href="#pulse"/></svg>15,6 <small>мс</small></div><p>Отклик при прокрутке¹</p></div>
+      <div><div class="num"><svg aria-hidden="true"><use href="#check"/></svg>8 <small>из 8</small></div><p>Проверок на Android TV</p></div>
+      <div><div class="num"><svg aria-hidden="true"><use href="#memory"/></svg>72 <small>МиБ</small></div><p>ОЗУ приложения в ленте</p></div>
+      <a href="#results" id="open-proof">Подробности тестов <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+    </div>
+    <div id="results">
+      <div class="test-heading">
+        <h2>Тесты версии 1.1.0</h2>
+        <p>Эмулятор Android TV 16 · x86_64 · 2 ядра · 1,5 ГБ ОЗУ · экран 720p</p>
+      </div>
+      <div class="benchmarks">
+        <article class="bench">
+          <h3>Размер APK</h3>
+          <p>Сравнили три файла из релиза. Для установки нужен только один.</p>
+          <div class="plot">
+            <div><span>ARM32</span><b>1,06 МиБ</b></div><div class="rail"><i style="--size:86.3%"></i></div>
+            <div><span>ARM64</span><b>1,18 МиБ</b></div><div class="rail"><i style="--size:95.9%"></i></div>
+            <div><span>x86_64</span><b>1,23 МиБ</b></div><div class="rail"><i style="--size:100%"></i></div>
+          </div>
+          <a class="textlink" href="https://github.com/mkukuruza/air-boosty/actions/runs/52099841748">Проверка подписей <svg aria-hidden="true"><use href="#link"/></svg></a>
+        </article>
+        <article class="bench">
+          <h3>Прокрутка ленты</h3>
+          <p>В ленте из 180 публикаций 120 раз переводили выделение на следующую строку.</p>
+          <div class="plot">
+            <div><span>Медиана</span><b>15,6 мс</b></div><div class="rail"><i style="--size:78%"></i></div>
+            <div><span>95% переходов</span><b>до 17,4 мс</b></div><div class="rail"><i style="--size:87%"></i></div>
+            <div class="scale"><span>0</span><span>10</span><span>20 мс</span></div>
+          </div>
+          <a class="textlink" href="https://github.com/mkukuruza/air-boosty/blob/v1.1.0/app/src/androidTest/kotlin/local/tv/client/FeedBench.kt">Методика замера <svg aria-hidden="true"><use href="#link"/></svg></a>
+        </article>
+        <article class="bench">
+          <h3>Что прошло проверку</h3>
+          <p>Восемь сценариев на эмуляторе. Эфир и сообщения в чате тестовые.</p>
+          <ul class="checks"><li>Лента</li><li>Запись</li><li>Тестовый эфир</li><li>Качество</li><li>Выбор плеера</li><li>Возврат в плеер</li><li>Ввод в чате</li><li>События чата</li></ul>
+          <a class="textlink" href="https://github.com/mkukuruza/air-boosty/blob/v1.1.0/app/src/androidTest/kotlin/local/tv/client/ViewerChecks.kt#L29">Сценарии проверки <svg aria-hidden="true"><use href="#link"/></svg></a>
+        </article>
+        <article class="bench">
+          <h3>Оперативная память</h3>
+          <p>Память процесса в ленте без обложек и в эфире с открытым чатом.</p>
+          <div class="plot">
+            <div><span>Лента</span><b>72 МиБ</b></div><div class="rail"><i style="--size:60%"></i></div>
+            <div><span>Эфир 720p</span><b>89 МиБ</b></div><div class="rail"><i style="--size:74.2%"></i></div>
+            <div><span>Эфир 1080p</span><b>90 МиБ</b></div><div class="rail"><i style="--size:75.0%"></i></div>
+            <div class="scale"><span>0</span><span>60</span><span>120 МиБ</span></div>
+          </div>
+          <a class="textlink" href="https://github.com/mkukuruza/air-boosty/blob/v1.1.0/app/src/androidTest/kotlin/local/tv/client/ViewerChecks.kt#L278">Код теста эфира <svg aria-hidden="true"><use href="#link"/></svg></a>
+        </article>
+      </div>
+      <p class="fine">¹ За один прогон измерили 120 переходов. Половина переходов заняла до 15,6 мс от обработки команды до начала перерисовки строки. Сеть, сигнал пульта и вывод кадра на экран в замер не входят.</p>
+      <details class="method" id="memory-method">
+        <summary>Как измеряли расход оперативной памяти?</summary>
+        <p>Android учитывает память самого приложения и его долю общей памяти (PSS). Это расход во время теста. На другом устройстве или при просмотре длинной записи он может быть выше.</p>
+        <p>В трёх отдельных прогонах прокрутили ленту из 180 тестовых карточек без обложек. После 120 переходов в каждом прогоне замерили память. На графике показана медиана трёх замеров.</p>
+        <p>В тестовом эфире с открытым чатом измеряли память примерно раз в секунду. Для каждого разрешения взяли медиану 18 замеров за 20 секунд. Видео воспроизводилось с устройства, в чат поступало по 10 сообщений в секунду.</p>
+      </details>
+      <p class="fine">Замеры и восемь сценариев выполнены на отладочной сборке 1.1.0. В <a href="https://github.com/mkukuruza/air-boosty/actions/runs/52099833564">GitHub Actions</a> прошли 40 модульных тестов и сборка трёх APK.</p>
+    </div>
+  </section>
+
+  <section class="wrap tour section" id="features">
+    <div class="section-head"><div><span class="kicker">В приложении</span><h2>Управление с пульта</h2></div>
+      <a class="watch" data-play="Чат в эфире" href="assets/live-chat.mp4"><svg aria-hidden="true"><use href="#play"/></svg>Чат в эфире · 19 с</a>
+    </div>
+    <div class="tour-body">
+      <div class="screens">
+        <details open name="examples">
+          <summary><svg aria-hidden="true"><use href="#feed"/></svg>Лента<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+          <div class="step">
+            <p>Стрелками <kbd>↑</kbd> <kbd>↓</kbd> выберите публикацию. Нажмите <kbd>OK</kbd>, чтобы открыть её. Кнопка <kbd>→</kbd> ведёт к подпискам, ещё одно нажатие открывает эфиры.</p>
+            <a class="shot" href="assets/feed.webp"><img src="assets/feed.webp" loading="lazy" width="1600" height="900" alt="Лента с выбранной видеозаписью и карточкой автора"><span class="zoom"><svg aria-hidden="true"><use href="#expand"/></svg>Увеличить</span></a>
+          </div>
+        </details>
+        <details name="examples">
+          <summary><svg aria-hidden="true"><use href="#screen"/></svg>Плеер<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+          <div class="step">
+            <p>Во встроенном плеере <kbd>OK</kbd> ставит видео на паузу и продолжает просмотр. Короткое нажатие <kbd>←</kbd> или <kbd>→</kbd> перематывает запись на пять секунд.</p>
+            <a class="shot" href="assets/player.webp"><img src="assets/player.webp" loading="lazy" width="1600" height="900" alt="Плеер с полосой перемотки, временем и кнопками управления"><span class="zoom"><svg aria-hidden="true"><use href="#expand"/></svg>Увеличить</span></a>
+          </div>
+        </details>
+        <details name="examples">
+          <summary><svg aria-hidden="true"><use href="#sliders"/></svg>Качество видео<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+          <div class="step">
+            <p>Во встроенном плеере нажмите <kbd>↑</kbd> и выберите «Качество». Оставьте «Авто» или выберите разрешение кнопкой <kbd>OK</kbd>. Если у записи всего один файл, пункта «Качество» может не быть.</p>
+            <a class="shot" href="assets/quality.webp"><img src="assets/quality.webp" loading="lazy" width="1600" height="900" alt="Меню качества с галочкой у 1080p"><span class="zoom"><svg aria-hidden="true"><use href="#expand"/></svg>Увеличить</span></a>
+          </div>
+        </details>
+        <details name="examples">
+          <summary><svg aria-hidden="true"><use href="#chat"/></svg>Чат эфира<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+          <div class="step">
+            <p>Выберите «Встроенный плеер · с чатом». Нажмите <kbd>→</kbd>, чтобы перейти к сообщениям, и <kbd>←</kbd>, чтобы вернуться к видео. <kbd>Назад</kbd> скрывает чат, <kbd>→</kbd> открывает его снова. Функция экспериментальная.</p>
+            <a class="shot" href="assets/chat.webp"><img src="assets/chat.webp" loading="lazy" width="1600" height="900" alt="Эфир во встроенном плеере с панелью сообщений справа"><span class="zoom"><svg aria-hidden="true"><use href="#expand"/></svg>Увеличить</span></a>
+          </div>
+        </details>
+      </div>
+      <div class="screen-note">Android TV · Тестовые данные<button id="cycle" type="button" hidden>Автопоказ</button></div>
+    </div>
+  </section>
+  <section class="wrap section install" id="install">
+    <div class="section-head"><div><span class="kicker">Установка</span><h2>Скачать Air Boosty</h2></div><a class="textlink" href="https://github.com/mkukuruza/air-boosty/releases/tag/v1.1.0">Что нового в 1.1.0 <svg aria-hidden="true"><use href="#link"/></svg></a></div>
+    <div class="download-grid">
+      <div class="files">
+        <h3>Какой APK скачать?</h3>
+        <p class="file-tip">Если не знаете разрядность телевизора или приставки, начните с <strong>ARM, 32 бита</strong>. Даже на 64-битном процессоре может стоять 32-битный Android.</p>
+        <details class="abi" id="abi">
+          <summary>Как проверить разрядность в AIDA64?</summary>
+          <p>Установите <a href="https://play.google.com/store/apps/details?id=com.finalwire.aida64&amp;hl=ru">AIDA64</a> на телевизор или приставку, где будете смотреть Boosty. Откройте раздел <strong>«ЦП»</strong> и найдите строку <strong>«Поддерживаемые ABI»</strong>.</p>
+          <p>Читайте строку в AIDA64 слева направо. Выберите первый вариант, который есть в этом списке.</p>
+          <ul>
+            <li><code>arm64-v8a</code> — ARM, 64 бита</li>
+            <li><code>armeabi-v7a</code> — ARM, 32 бита</li>
+            <li><code>x86_64</code> — x86, 64 бита</li>
+          </ul>
+          <p>Если видите <code>arm64-v8a, armeabi-v7a</code>, скачайте ARM 64. Если ни одно обозначение не совпало, например указан только <code>x86</code>, подходящей сборки нет.</p>
+          <p>Если уже подключились к ТВ по ADB, список можно получить без AIDA64. Выполните на компьютере <code class="command">adb shell getprop ro.product.cpu.abilist</code></p>
+        </details>
+        <a href="https://github.com/mkukuruza/air-boosty/releases/download/v1.1.0/air-boosty-armeabi-v7a.apk" data-sha256="a32cb83226d426af65349b2ef01410ca244f1318bcf42266c1c55f53619ab8db" data-bytes="1112488"><strong>ARM, 32 бита<code>armeabi-v7a</code></strong><span>1,06 МиБ</span><svg aria-hidden="true"><use href="#download"/></svg></a>
+        <a href="https://github.com/mkukuruza/air-boosty/releases/download/v1.1.0/air-boosty-arm64-v8a.apk" data-sha256="5c0ec5f6b17c19f7d1fc83b11c9b0576284cfe74637db08ac6601cb5bab66c73" data-bytes="1235366"><strong>ARM, 64 бита<code>arm64-v8a</code></strong><span>1,18 МиБ</span><svg aria-hidden="true"><use href="#download"/></svg></a>
+        <a href="https://github.com/mkukuruza/air-boosty/releases/download/v1.1.0/air-boosty-x86_64.apk" data-sha256="73ba0313830ddc96db47abc04a95d49a1e0c248e0347bc1dfd46fc3b2a9f999e" data-bytes="1288611"><strong>x86, 64 бита<code>x86_64</code></strong><span>1,23 МиБ</span><svg aria-hidden="true"><use href="#download"/></svg></a>
+        <div><a class="textlink" href="#verify-file">Как проверить файл? <svg aria-hidden="true"><use href="#chevron"/></svg></a></div>
+      </div>
+      <div>
+        <ol class="steps">
+          <li><h3>Выберите файл для своего устройства</h3><p>Нужен Android 7 или новее. Если ARM 32 не установился, <a href="#abi">проверьте разрядность</a>. Для устройств, у которых в списке только <code>arm64-v8a</code>, нужен ARM 64.</p></li>
+          <li><h3>Откройте APK на телевизоре</h3><p>Скачайте файл прямо на ТВ или перенесите его с компьютера на флешке. В файловом менеджере откройте APK и нажмите «Установить». Если Air Boosty уже есть на устройстве, выберите «Обновить».</p></li>
+          <li><h3>Войдите в Boosty</h3><p>Выберите «По номеру телефона» и введите номер, привязанный к Boosty. Российский номер можно начать с +7, 7 или 8. Для других стран укажите + и код страны. Нажмите «Запросить код», введите его и выберите «Войти».</p><a class="textlink" href="#no-number">Как войти без номера? <svg aria-hidden="true"><use href="#chevron"/></svg></a></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section faq" id="faq">
+    <div><span class="kicker">Помощь</span><h2>Частые вопросы</h2></div>
+    <div class="answers">
+      <details>
+        <summary>У меня Smart TV. Подойдёт Air Boosty?</summary>
+        <p>Air Boosty рассчитан на Android TV, Google TV и приставки с Android 7 или новее. Обычно название системы и версию Android можно посмотреть в настройках в разделе «Об устройстве» или «О телевизоре».</p>
+        <p>На Samsung с Tizen и LG с webOS установить APK напрямую нельзя. Если к телевизору подключена Android-приставка, установите Air Boosty на неё.</p>
+      </details>
+      <details>
+        <summary>Что делать при ошибке «Приложение не установлено»?</summary>
+        <p>Сначала проверьте, что установлен Android 7 или новее. Затем <a href="#abi">сверьте обозначение APK с данными AIDA64</a>. Если в списке есть только <code>armeabi-v7a</code> и <code>armeabi</code>, подойдёт ARM 32. Для <code>arm64-v8a</code> подойдёт ARM 64. Проверьте свободное место и загрузите файл заново, если скачивание прервалось.</p>
+        <p>Если ошибка возникла при обновлении, не удаляйте прежнюю версию. <a href="https://github.com/mkukuruza/air-boosty/issues">Сообщите об ошибке</a> и укажите модель устройства, версию Android, имя APK и точный текст сообщения. Не прикладывайте данные для входа.</p>
+      </details>
+      <details>
+        <summary>Android запрещает установку. Где дать разрешение?</summary>
+        <p>Если доверяете скачанному файлу, в окне предупреждения нажмите «Настройки». На Android 8 и новее разрешите установку для приложения, которым открыли APK, и вернитесь к файлу.</p>
+        <p>На Android 7 пункт «Неизвестные источники» обычно находится в разделе «Безопасность». После установки отключите разрешение.</p>
+      </details>
+      <details id="verify-file">
+        <summary>Как проверить скачанный APK?</summary>
+        <div class="verify" hidden>
+          <p>Выберите APK версии 1.1.0. Браузер сравнит его с файлами релиза прямо на вашем устройстве. Файл никуда не отправляется.</p>
+          <label><span>Выбрать файл APK</span><input id="apk-file" type="file" accept=".apk,application/vnd.android.package-archive"></label>
+          <output for="apk-file" role="status"></output>
+        </div>
+        <p>Для ручной проверки скачайте <a href="https://github.com/mkukuruza/air-boosty/releases/download/v1.1.0/SHA256SUMS">контрольные суммы версии 1.1.0</a>. Откройте файл как текст и найдите строку с именем вашего APK.</p>
+        <p>На компьютере откройте папку с APK в терминале. В Windows PowerShell выполните <code>Get-FileHash имя.apk</code>, в Linux — <code>sha256sum имя.apk</code>, в macOS — <code>shasum -a 256 имя.apk</code>. Вместо <code>имя.apk</code> укажите имя файла.</p>
+        <p>Сравните все символы. Регистр букв не важен. Если сумма отличается, не устанавливайте файл. <a href="https://github.com/mkukuruza/air-boosty/blob/v1.1.0/SECURITY.md#release-identity">Проверка подписи разработчика</a></p>
+      </details>
+      <details>
+        <summary>Как обновить Air Boosty и сохранить вход?</summary>
+        <p>Откройте новый APK той же архитектуры и выберите «Обновить». Не удаляйте Air Boosty и не очищайте данные. Если вместо обновления предлагается новая установка, проверьте название приложения. У официального Boosty и других клиентов отдельные данные для входа.</p>
+      </details>
+      <details id="no-number">
+        <summary>Как войти, если к аккаунту не привязан номер?</summary>
+        <p>Выберите «Через сайт Boosty» и используйте привычный способ входа, если он доступен. Не все способы работают во встроенном браузере телевизора.</p>
+        <p>Если войти не получается, зайдите в нужный аккаунт на сайте Boosty с телефона или компьютера. В профиле найдите «Номер телефона» и выберите «Привязать номер», если этот пункт доступен. Затем на ТВ войдите по номеру.</p>
+      </details>
+      <details>
+        <summary>Код не пришёл по SMS. Где его искать?</summary>
+        <p>Если уже вошли в официальное приложение Boosty, проверьте личные сообщения. Затем посмотрите, нет ли кода у подключённого Telegram-бота Boosty. SMS может прийти позже.</p>
+        <p>Проверьте номер и код страны. Через минуту можно нажать «Запросить ещё». <a href="https://boosty.to/boosty/posts/e2ca36ab-73ac-44b9-9890-660f9ebd7c3c">Инструкция Boosty</a></p>
+      </details>
+      <details>
+        <summary>Что нужно для входа по QR-коду?</summary>
+        <p>Сначала войдите в Air Boosty на Android-телефоне. Если не хотите ставить приложение на телефон, выберите на ТВ вход по привязанному номеру. Подключите оба устройства к одной сети Wi-Fi. На телевизоре выберите «Войти по QR с другого устройства».</p>
+        <p>В течение двух минут отсканируйте QR камерой телефона. Откройте ссылку в Air Boosty и нажмите «Сверить код». Если цифры совпадают, нажмите «Передать вход» на телефоне и «Принять» на телевизоре.</p>
+      </details>
+      <details>
+        <summary>Почему после входа не видно оплаченных подписок?</summary>
+        <p>Проверьте, видны ли подписки на сайте Boosty в том же аккаунте. Вход через другую соцсеть или непривязанный номер может привести в другой профиль. Если на ТВ открыт другой профиль, выберите «Настройки» → «Выйти из аккаунта» и войдите тем же способом, что при оплате.</p>
+        <p>Если аккаунт тот же, а лента пуста, в меню ленты на ТВ выберите «Обновить». Покупать подписки заново не нужно.</p>
+      </details>
+      <details>
+        <summary>Как открыть чат во время эфира?</summary>
+        <p>Внешний плеер получает только видео. Вернитесь в Air Boosty и откройте карточку эфира кнопкой <kbd>OK</kbd>. Если чат доступен, выберите «Встроенный плеер · с чатом». Если панель скрыта, нажмите <kbd>→</kbd>.</p>
+      </details>
+    </div>
+  </section>
 </main>
+<footer class="wrap">
+  <div><a class="logo" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Air Boosty</a>
+    <p>Независимый проект на <a href="https://github.com/mkukuruza/air-boosty">GitHub</a></p>
+  </div>
+  <div class="links"><a href="https://github.com/mkukuruza/air-boosty/issues">Сообщить об ошибке</a><a href="https://github.com/mkukuruza/air-boosty/blob/main/SECURITY.md">Конфиденциальность</a><a href="credits.html">Авторы материалов</a></div>
+</footer>
+<dialog aria-labelledby="viewer-title" id="viewer">
+  <div class="modal-bar"><strong id="viewer-title">Air Boosty</strong><form method="dialog"><button aria-label="Закрыть" autofocus><svg aria-hidden="true"><use href="#plus"/></svg></button></form></div>
+  <video hidden controls playsinline muted preload="none" aria-label="Демонстрация Air Boosty без звука"></video>
+  <img hidden alt="">
+  <div class="film-foot">
+    <p>Эмулятор Android TV · Тестовые данные</p>
+    <button type="button" class="next-film" hidden></button>
+  </div>
+</dialog>
 </body>
 </html>

@@ -2,7 +2,16 @@
 
 An unofficial Boosty client for Android and Android TV. The interface is in Russian.
 
-[Download APK](https://github.com/mkukuruza/air-boosty/releases/latest) · [Русский README](README.md)
+[Download APK](https://github.com/mkukuruza/air-boosty/releases/latest) · [Website and installation guide (Russian)](https://mkukuruza.github.io/air-boosty/) · [Русский README](README.md)
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/feed.webp">
+  <img src="preview.gif" alt="Selecting a video, opening playback settings and choosing a resolution with a remote" width="768">
+</picture>
+
+[Remote controls · 25 s](https://mkukuruza.github.io/air-boosty/assets/demo.mp4) · [Media credits](https://mkukuruza.github.io/air-boosty/credits.html)
+
+Recorded on the Android TV emulator using sample posts.
 
 ## Install
 
@@ -35,7 +44,18 @@ Choose «По номеру телефона» and enter the phone number linked 
 
 The quality menu offers Auto and the available resolutions. The check mark shows the current selection.
 
-Live chat is experimental and available only in the built-in player when the stream has a chat. Press → to open chat and → again to move focus to messages. Press ← to return to the video or Back to close chat.
+### Live chat
+
+Choose «Встроенный плеер · с чатом» to watch with chat. Press → to focus messages, ← to return to the video, Back to hide chat and → to open it again. Chat is experimental and only available in the built-in player.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/chat.webp">
+  <img src="preview-chat.gif" alt="The chat panel opens, messages appear and the stream returns to full screen" width="768">
+</picture>
+
+[Live chat · 19 s](https://mkukuruza.github.io/air-boosty/assets/live-chat.mp4) · A test stream with fictional messages.
+
+[Download both Full HD videos, GIFs, covers and subtitles (ZIP, 38 MiB)](https://github.com/mkukuruza/air-boosty/releases/download/v1.1.0/air-boosty-films.zip)
 
 ## Build
 

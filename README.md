@@ -2,7 +2,16 @@
 
 Неофициальный клиент Boosty для Android и Android TV.
 
-[Скачать APK](https://github.com/mkukuruza/air-boosty/releases/latest) · [English README](README.en.md)
+[Скачать APK](https://github.com/mkukuruza/air-boosty/releases/latest) · [Сайт и установка](https://mkukuruza.github.io/air-boosty/) · [English README](README.en.md)
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/feed.webp">
+  <img src="preview.gif" alt="Выбор записи в ленте, переход в плеер и выбор разрешения с пульта" width="768">
+</picture>
+
+[Управление с пульта · 25 с](https://mkukuruza.github.io/air-boosty/assets/demo.mp4) · [Авторы материалов](https://mkukuruza.github.io/air-boosty/credits.html)
+
+Снято на эмуляторе Android TV с тестовыми публикациями.
 
 ## Установка
 
@@ -34,7 +43,16 @@ QR-код переносит вход с другого Android-устройст
 
 ### Чат в эфире
 
-Если у эфира есть чат, выберите «Встроенный плеер · с чатом». Во время эфира нажмите →, чтобы открыть чат, и ещё раз →, чтобы перейти к сообщениям. Нажмите ←, чтобы вернуться к видео, или «Назад», чтобы закрыть панель. Чат пока экспериментальный. Во внешнем плеере он недоступен.
+Выберите «Встроенный плеер · с чатом». Нажмите → для перехода к сообщениям, ← для возврата к видео. «Назад» скрывает чат, → открывает его снова. Чат пока экспериментальный. Во внешнем плеере он недоступен.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/chat.webp">
+  <img src="preview-chat.gif" alt="Панель чата открывается рядом с видео, появляются сообщения, затем эфир снова занимает весь экран" width="768">
+</picture>
+
+[Чат в эфире · 19 с](https://mkukuruza.github.io/air-boosty/assets/live-chat.mp4) · Тестовая трансляция с вымышленными сообщениями.
+
+[Скачать оба ролика в Full HD, GIF, обложки и субтитры (ZIP, 38 МиБ)](https://github.com/mkukuruza/air-boosty/releases/download/v1.1.0/air-boosty-films.zip)
 
 [Сборка](README.en.md#build) · [Проверка подписи](SECURITY.md#release-identity) · [Сообщить об ошибке](https://github.com/mkukuruza/air-boosty/issues)
 
