@@ -93,9 +93,12 @@ internal fun MainActivity.settingsPanel() {
             .setNegativeButton("Остаться",null).setPositiveButton("Выйти") {_,_->
                 request({ service.signOut() }, false) { result ->
                     result.fold({
-                        CookieManager.getInstance().removeAllCookies(null)
-                        WebStorage.getInstance().deleteAllData()
+                        // Some TV firmwares do not ship a working WebView provider.
+                        val cookies = runCatching { CookieManager.getInstance().removeAllCookies(null) }
+                        val storage = runCatching { WebStorage.getInstance().deleteAllData() }
                         loginNeeded()
+                        if (cookies.isFailure || storage.isFailure)
+                            toast("Вы вышли из приложения. Не удалось очистить данные веб-входа.")
                     },{toast("Не удалось выйти. Попробуй ещё раз.")})
                 }
             }.show()

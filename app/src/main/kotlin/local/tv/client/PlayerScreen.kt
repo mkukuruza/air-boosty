@@ -81,6 +81,7 @@ internal class PlayerScreen(
     private var foreground = true
     private var heardHeartbeat = false
     private var resumeAfterPause = false
+    private var needsPrepare = false
     private var positionValid = false
     private var failed = false
     private var aspect = 0f
@@ -124,6 +125,7 @@ internal class PlayerScreen(
         applyLimit(preferences.quality)
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun health():String {
         val state=when(engine.playbackState) {
             Player.STATE_READY -> "ready"
@@ -140,6 +142,7 @@ internal class PlayerScreen(
             "menu=${menu!=null} hud=${hud.isShown} focus=${hasFocus()}"
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun trackLabel():String {
         val height=engine.videoSize.height
         if (height<=0) return ""
@@ -179,8 +182,13 @@ internal class PlayerScreen(
         }
         // Changes within one adaptive manifest never come through this path.
         engine.setMediaItem(spec.build(),if (video.live) C.TIME_UNSET else ms.coerceAtLeast(0))
-        if (!foreground) resumeAfterPause = play
-        engine.playWhenReady = foreground && play
+        if (!foreground) {
+            resumeAfterPause = play
+            needsPrepare = true
+            return
+        }
+        needsPrepare = false
+        engine.playWhenReady = play
         engine.prepare()
     }
 
@@ -201,6 +209,7 @@ internal class PlayerScreen(
                 show("")
                 if (engine.isPlaying) scheduleHide()
             }
+            Player.STATE_IDLE -> Unit
             Player.STATE_BUFFERING -> postDelayed(buffer,500)
             Player.STATE_ENDED -> {
                 capture(true)
@@ -556,17 +565,31 @@ internal class PlayerScreen(
     fun background() {
         if (closed || !foreground) return
         foreground=false
-        resumeAfterPause=engine.playWhenReady
+        resumeAfterPause=engine.playWhenReady && engine.playbackState != Player.STATE_ENDED
         capture(true)
         engine.pause()
         stopHeartbeat()
     }
+    // Release the decoder on Home, while retaining the media item and position.
+    fun stopDecoding() {
+        if (closed || foreground || needsPrepare) return
+        removeCallbacks(buffer)
+        removeCallbacks(tick)
+        removeCallbacks(hide)
+        needsPrepare = !failed && !recovering && engine.currentMediaItem != null
+        positionValid = false
+        engine.stop()
+    }
     fun foreground() {
         if (foreground || closed) return
         foreground=true
-        if (resumeAfterPause && !failed && !recovering) {
-            if (video.live) engine.seekToDefaultPosition()
-            engine.play()
+        if (!failed && !recovering) {
+            if (video.live && (needsPrepare || resumeAfterPause)) engine.seekToDefaultPosition()
+            if (needsPrepare) {
+                needsPrepare = false
+                engine.prepare()
+            }
+            if (resumeAfterPause) engine.play()
         }
         resumeAfterPause=false
     }

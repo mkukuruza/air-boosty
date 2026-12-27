@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.mkukuruza.airboosty"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1-preview"
+        versionCode = 2
+        versionName = "1.0.0"
     }
     splits {
         abi {

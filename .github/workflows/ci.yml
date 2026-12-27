@@ -1,0 +1,28 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Проверить парсер и вызовы из Android
+        run: |
+          rustup target add armv7-linux-androideabi aarch64-linux-android x86_64-linux-android
+          cd feed-core
+          cargo fmt --check
+          cargo clippy --locked --target armv7-linux-androideabi --all-targets -- -D warnings
+          cargo test --locked
+      - name: Установить инструменты сборки Android
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.1" "ndk;28.2.13676358"
+      - name: Запустить тесты и Android Lint, собрать три APK
+        run: ./gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease :app:lintRelease

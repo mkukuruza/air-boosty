@@ -31,6 +31,21 @@ internal fun InputStream.limited(max: Int, size: Int = -1): ByteArray {
     }
 }
 
+internal fun subscriptionPages(read: (String) -> Page): List<Card> {
+    val blogs = linkedMapOf<String, Card>()
+    var offset = 0L
+    while (true) {
+        if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
+        val page = read("v1/user/subscriptions?limit=100&with_follow=true&offset=$offset")
+        for (card in page.cards) blogs[card.blog] = card
+        if (page.next.isEmpty()) break
+        val next = page.next.toLongOrNull() ?: throw IOException("Invalid subscription offset")
+        if (next <= offset) break
+        offset = next
+    }
+    return blogs.values.toList()
+}
+
 // A single in-process owner serializes refreshes across feed, playback and progress.
 internal class Service(context: Context) {
     internal val prefs: SharedPreferences = context.getSharedPreferences(
@@ -230,7 +245,15 @@ internal class Service(context: Context) {
         return user
     }
 
-    fun channels() = Bridge.channels(call("v1/user/subscriptions?limit=100&with_follow=true")).cards
+    fun channels(): List<Card> {
+        val expected = identity
+        return subscriptionPages { path ->
+            if (expected != identity) throw InterruptedIOException()
+            Bridge.channels(call(path)).also {
+                if (expected != identity) throw InterruptedIOException()
+            }
+        }
+    }
 
     fun live(blog: String): Card? {
         val bytes = call("v1/blog/${segment(blog)}/video_stream")

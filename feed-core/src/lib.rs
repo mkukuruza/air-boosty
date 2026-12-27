@@ -237,11 +237,28 @@ struct Blog {
     title: Option<String>,
     owner: Option<Author>,
 }
-fn subscriptions(items: Vec<Subscription>) -> Option<Vec<u8>> {
+#[derive(Deserialize)]
+struct SubscriptionPage {
+    data: Vec<Subscription>,
+    offset: Option<u64>,
+    total: Option<u64>,
+}
+
+fn subscriptions(page: SubscriptionPage) -> Option<Vec<u8>> {
+    let items = page.data;
     if items.len() > MAX_CARDS {
         return None;
     }
-    let mut out = vec![0u8; 8];
+    // This endpoint counts raw rows, including subscriptions without a visible blog.
+    let next = page.offset.unwrap_or(0).checked_add(items.len() as u64)?;
+    let mut out = Vec::new();
+    if !items.is_empty() && page.total.is_some_and(|total| next < total) {
+        text(&mut out, &next.to_string());
+    } else {
+        text(&mut out, "");
+    }
+    let count_pos = out.len();
+    out.extend(0u32.to_le_bytes());
     let mut count = 0u32;
     for blog in items.into_iter().filter_map(|item| item.blog) {
         let Some(url) = blog.blog_url.filter(|s| !s.is_empty()) else {
@@ -270,7 +287,7 @@ fn subscriptions(items: Vec<Subscription>) -> Option<Vec<u8>> {
         out.extend([0; 57]); // duration, flags, numeric id, counts, level, price and tags
         count += 1;
     }
-    out[4..8].copy_from_slice(&count.to_le_bytes());
+    out[count_pos..count_pos + 4].copy_from_slice(&count.to_le_bytes());
     Some(out)
 }
 
@@ -287,11 +304,7 @@ fn decode(kind: i32, input: &[u8]) -> Option<Vec<u8>> {
             let p: Page<Vec<Summary>> = serde_json::from_slice(input).ok()?;
             summaries(p.data, p.extra, false)
         }
-        2 => subscriptions(
-            serde_json::from_slice::<Page<Vec<Subscription>>>(input)
-                .ok()?
-                .data,
-        ),
+        2 => subscriptions(serde_json::from_slice(input).ok()?),
 
         5 => summaries(vec![serde_json::from_slice(input).ok()?], None, true),
         8 => {

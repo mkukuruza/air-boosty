@@ -143,3 +143,22 @@ fn boosty_stream_scheduled_online_and_post_ok_stream() {
         .unwrap();
     assert_eq!(feed_out[post_ts_pos + 9], 1); // Kind::VIDEO, NOT Kind::LIVE (2)
 }
+
+#[test]
+fn subscriptions_count_raw_rows_and_use_top_level_offset() {
+    let page = json!({
+        "offset":100, "total":150,
+        "data":[{},{"blog":{"blogUrl":"demo"}}]
+    });
+    let out = decode(2, page.to_string().as_bytes()).unwrap();
+    assert_eq!(&out[..11], b"\x03\0\0\x00102\x01\0\0\0");
+    assert_eq!(&out[11..19], b"\x04\0\0\0demo");
+
+    let end = json!({"offset":102,"total":103,"data":[{"blog":{"blogUrl":"demo"}}]});
+    let last = decode(2, end.to_string().as_bytes()).unwrap();
+    assert_eq!(&last[..8], b"\0\0\0\0\x01\0\0\0");
+    assert_eq!(&out[11..], &last[8..]);
+    for body in [r#"{"data":[],"offset":5,"total":100}"#, r#"{"data":[]}"#] {
+        assert_eq!(decode(2, body.as_bytes()), Some(vec![0; 8]));
+    }
+}

@@ -1,0 +1,32 @@
+name: Проверка релиза
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Тег релиза для проверки
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Установить инструменты сборки той же версии, что и при подписании
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.1"'
+      - name: Скачать APK, проверить хеши и подписи
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release download "$TAG" -R "$REPO" -p '*.apk' -p SHA256SUMS
+          sdk="$ANDROID_HOME/build-tools/35.0.1/apksigner"
+          sha256sum air-boosty-{arm64-v8a,armeabi-v7a,x86_64}.apk | diff - SHA256SUMS
+          for apk in air-boosty-{arm64-v8a,armeabi-v7a,x86_64}.apk; do
+            "$sdk" verify --print-certs "$apk" > cert.txt
+            cat cert.txt
+            grep -Fx 'Signer #1 certificate SHA-256 digest: b3d639ab7e8d91de9e3bc52b9a98031f8c1e85efc5873c52efa62558819c59b7' cert.txt
+          done

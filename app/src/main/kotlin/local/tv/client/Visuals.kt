@@ -28,6 +28,7 @@ private val normalFace by lazy { Typeface.create("sans-serif",Typeface.NORMAL) }
 private val boldFace by lazy { Typeface.create("sans-serif-medium",Typeface.NORMAL) }
 private val tones=intArrayOf(0xff2f5056.toInt(),0xff49405a.toInt(),0xff224566.toInt(),0xff514138.toInt())
 private val outline by lazy { Path() }
+private val posterBounds by lazy { RectF() }
 
 internal fun textInk(px:Float,colorValue:Int=PAPER,bold:Boolean=false):TextPaint {
     val sizeBits=(if(bold) -px else px).toRawBits().toLong()
@@ -67,7 +68,8 @@ internal fun Canvas.poster(b: Bitmap?, rect: RectF, brush: Paint, seed: String, 
         val scale = maxOf(rect.width() / b.width, rect.height() / b.height)
         val x = rect.centerX() - b.width * scale / 2f
         val y = rect.centerY() - b.height * scale / 2f
-        drawBitmap(b, null, RectF(x, y, x + b.width * scale, y + b.height * scale), brush)
+        posterBounds.set(x, y, x + b.width * scale, y + b.height * scale)
+        drawBitmap(b, null, posterBounds, brush)
     }
     restoreToCount(old)
 }

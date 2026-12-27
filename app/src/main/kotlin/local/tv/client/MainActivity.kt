@@ -21,6 +21,7 @@ import java.util.concurrent.Future
 
 class Client : Application() {
     internal val service by lazy { Service(this) }
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         Log.setLogLevel(Log.LOG_LEVEL_OFF)
@@ -105,16 +106,23 @@ class MainActivity : Activity() {
         super.onResume()
         active = true
         media?.foreground()
+        resumeLivePoll()
         scheduleLive()
     }
     override fun onPause() {
         active = false
         main.removeCallbacks(refreshScheduled)
         main.removeCallbacks(liveKey)
+        stopLivePoll()
         media?.background()
         super.onPause()
     }
+    override fun onStop() {
+        media?.stopDecoding()
+        super.onStop()
+    }
     override fun onDestroy() {
+        stopLivePoll()
         session++
         cancelOpen()
         pairing.stop()
@@ -448,21 +456,39 @@ class MainActivity : Activity() {
         list.show(shelf)
     }
 
+    // A manual refresh supersedes the timer, including already queued callbacks.
+    private var pollJob: Future<*>? = null
+    private var pollTick: Runnable? = null
+    private fun stopLivePoll() {
+        pollTick?.let { main.removeCallbacks(it) }
+        pollTick = null
+        pollJob?.cancel(true)
+        pollJob = null
+    }
+
+    private fun resumeLivePoll() {
+        val page = panel ?: return
+        if (active && media == null) page.scheduledLive?.let { pollScheduledLive(it, page) }
+    }
+
     internal fun pollScheduledLive(card: Card, page: Panel, immediate: Boolean = false) {
-        var job: Future<*>? = null
+        if (panel !== page) return
+        stopLivePoll()
+        page.scheduledLive = card.takeIf { it.meta.scheduled }
+        var manual = immediate
         lateinit var tick: Runnable
         tick = Runnable {
-            if (!active || panel !== page || isDestroyed || isFinishing) return@Runnable
-            job?.cancel(true)
-            job = request({ service.liveState(card.blog) }) { result ->
-                job = null
-                if (!active || panel !== page) return@request
+            if (pollTick !== tick || !active || panel !== page || media != null || isDestroyed || isFinishing) return@Runnable
+            pollJob = request({ service.liveState(card.blog) }) { result ->
+                if (pollTick !== tick || !active || panel !== page || media != null) return@request
+                pollJob = null
                 val error = result.exceptionOrNull()
                 if (result.isSuccess) {
                     val state = result.getOrNull()
                     if (state == null) {
                         syncLiveCard(card.blog, null)
-                        if (immediate) toast("Эфир завершён или отменён")
+                        page.scheduledLive = null
+                        toast("Эфир завершён или отменён")
                         return@request
                     }
                     val (latestRaw, detail) = state
@@ -472,27 +498,24 @@ class MainActivity : Activity() {
                         showDetail(latest, detail, replace = true)
                         return@request
                     }
-                    if (immediate) {
+                    if (manual) {
                         showDetail(latest, detail, replace = true)
                         if (latest.meta.scheduled) toast("Эфир ещё не начался")
                         return@request
                     }
                 } else if (error is Gone) {
                     syncLiveCard(card.blog, null)
-                    if (immediate) toast("Эфир завершён или отменён")
+                    page.scheduledLive = null
+                    toast("Эфир завершён или отменён")
                     return@request
-                } else if (immediate) {
+                } else if (manual) {
                     toast(message(error!!))
                 }
-                main.postDelayed(tick, 15_000L)
+                manual = false
+                if (page.scheduledLive != null) main.postDelayed(tick, 15_000L)
             }
         }
-        val previousClose = page.onClose
-        page.onClose = {
-            main.removeCallbacks(tick)
-            job?.cancel(true)
-            previousClose?.invoke()
-        }
+        pollTick = tick
         main.postDelayed(tick, if (immediate) 0L else 15_000L)
     }
 
@@ -587,6 +610,7 @@ class MainActivity : Activity() {
     }
 
     internal fun showPanel(p:Panel) {
+        stopLivePoll()
         list.visibility=View.INVISIBLE
         panel?.let {
             parents.add(Layer(it,it.index(),it.scrollY))
@@ -599,6 +623,7 @@ class MainActivity : Activity() {
     }
 
     internal fun dismissPanel() {
+        stopLivePoll()
         panel?.let {it.onClose?.invoke();frame.removeView(it)}
         val resume=parents.removeLastOrNull()
         panel=resume?.panel
@@ -612,6 +637,7 @@ class MainActivity : Activity() {
             if (media!=null) resume.panel.visibility=View.INVISIBLE
             frame.addView(resume.panel,FrameLayout.LayoutParams(-1,-1))
             resume.panel.resume(resume.index,resume.y)
+            resumeLivePoll()
         }
     }
     internal fun dismissAll() {
@@ -662,6 +688,7 @@ class MainActivity : Activity() {
             external = if (video.id.isNotBlank()) { current -> closePlayer(); externalPlayer(card, current) } else null
         )
         playerOrigin=panel?.let { Layer(it,it.index(),it.scrollY) }
+        stopLivePoll()
         media=player
         panel?.visibility=View.INVISIBLE
         list.visibility=View.INVISIBLE
@@ -685,6 +712,7 @@ class MainActivity : Activity() {
             if (origin!=null && origin.panel===page) page.resume(origin.index,origin.y)
             else page.focusStart()
         }
+        resumeLivePoll()
         scheduleLive()
     }
 

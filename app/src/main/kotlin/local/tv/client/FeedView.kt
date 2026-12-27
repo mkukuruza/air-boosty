@@ -72,6 +72,8 @@ internal class FeedView(
     private var rowHeight = 1
     private var rowWidth = 1
     private val date = SimpleDateFormat("d MMM", Locale.forLanguageTag("ru"))
+    private val logo = Path()
+    private val art = RectF()
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val pool = Array(ROWS) { Cell(context) }
     private val cover = posters.Slot { invalidate() }
@@ -113,6 +115,7 @@ internal class FeedView(
         private var heading = ""
         private var author = ""
         private var stamp = ""
+        private val thumb = RectF()
         var card: Card? = null
             private set
         fun bind(value: Card?, resized: Boolean = false) {
@@ -141,7 +144,7 @@ internal class FeedView(
             val item = card ?: return
             val unit = scale
             val h = height.toFloat()
-            val thumb = RectF(12*unit,h*.12f,132*unit,h*.88f)
+            thumb.set(12*unit,h*.12f,132*unit,h*.88f)
             c.poster(image.bitmap, thumb, ink, item.key, 6*unit)
             if (stamp.isNotBlank()) {
                 val label = textInk(12*unit,bold=true)
@@ -224,7 +227,8 @@ internal class FeedView(
         val x = leftEdge.toFloat()
         val baseline = top*.62f
         ink.color = WARM
-        val logo = Path().apply {
+        logo.apply {
+            rewind()
             moveTo(x+3*unit,baseline-23*unit)
             lineTo(x+3*unit,baseline+3*unit)
             lineTo(x+25*unit,baseline-10*unit)
@@ -276,7 +280,7 @@ internal class FeedView(
             c.drawRoundRect(x,y+14*unit,x+4*unit,y+rowHeight-14*unit,2*unit,2*unit,ink)
             val start = x+rowWidth+40*unit
             val available=right-start
-            val art = RectF(start,top.toFloat(),right,top+minOf(available*9/16, height*.375f))
+            art.set(start,top.toFloat(),right,top+minOf(available*9/16, height*.375f))
             c.poster(cover.bitmap ?: pool[shelf.selected%ROWS].image.bitmap,art,ink,item.key,12*unit)
             val caption = when {
                 item.kind==Kind.CHANNEL -> "КАНАЛ"

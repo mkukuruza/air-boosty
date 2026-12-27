@@ -16,6 +16,7 @@ internal fun Context.dp(n:Int)=(n*resources.displayMetrics.density).toInt()
 internal class Panel(context: Context, title: String, text: String="") : ScrollView(context) {
     private val stack = LinearLayout(context)
     private var first: View? = null
+    var scheduledLive: Card? = null
     var onClose: (() -> Unit)? = null
     private fun dp(n: Int) = context.dp(n)
     init {
